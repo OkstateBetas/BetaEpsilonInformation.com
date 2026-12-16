@@ -1,0 +1,204 @@
+/* Beta Epsilon interactive family graph. Never bundle member data in this file. */
+'use strict';
+(()=>{
+ const $=id=>document.getElementById(id),make=(t,s,c)=>{let n=document.createElement(t);if(s!==undefined)n.textContent=String(s);if(c)n.className=c;return n;};
+ const manage=new URLSearchParams(location.search).get('manage')==='1',back=manage?'../admin/':'../portal/';
+ $('return-link').href=back;$('login-link').href=back;
+ if(manage){$('return-link').textContent='Back to officer dashboard';$('login-copy').textContent='Open the officer dashboard and sign in with an authorized officer account. Then return to the family tree.';}
+ let db=null,tree=null,selected=null,coords=new Map(),scale=1,w=0,h=0,epoch=0,loading=false,saving=false,editId=null,bigChoice='',drag=null;
+ const notice=(s='',error=false)=>{$('notice').textContent=s;$('notice').classList.toggle('error',error);};
+ const read=r=>{if(r.error)throw r.error;return r.data;};
+ const denied=e=>e?.code==='42501'||e?.code==='PGRST301'||e?.status===401||/access required|invalid jwt|jwt expired/i.test(e?.message||'');
+ const byId=id=>tree?.nodes.find(n=>n.id===id);
+ function configured(){
+  if(typeof chapter==='undefined'||!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(chapter.supabaseUrl)||typeof chapter.publishableKey!=='string')return false;
+  if(chapter.publishableKey.startsWith('sb_publishable_'))return true;
+  try{return JSON.parse(atob(chapter.publishableKey.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='anon';}catch{return false;}
+ }
+ function loadSDK(){return new Promise((resolve,reject)=>{const s=make('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';s.onload=()=>window.supabase?resolve():reject(new Error('Authentication service unavailable.'));s.onerror=()=>reject(new Error('Unable to connect to the authentication service.'));document.head.append(s);});}
+ function clearData(msg='Sign in to view the family tree.'){
+  epoch++;tree=null;selected=null;coords.clear();w=h=0;loading=saving=false;editId=null;bigChoice='';
+  $('nodes').replaceChildren();$('results').replaceChildren();$('results').hidden=true;$('search').value='';$('details').replaceChildren();
+  $('edit-big').replaceChildren();$('edit-form').reset();if($('editor').open)$('editor').close();
+  const c=$('connections');c.width=1;c.height=1;$('file').value='';
+  $('workspace').hidden=true;$('refresh').hidden=true;$('login').hidden=false;notice(msg,true);
+ }
+ function valid(t){
+  if(!Array.isArray(t?.nodes)||!Array.isArray(t?.edges))throw new Error('Install the interactive family tree SQL update first.');
+  if(t.nodes.some(n=>typeof n.id!=='string'||typeof n.name!=='string'))throw new Error('Invalid tree response.');
+  return t;
+ }
+ async function refresh(first=false){
+  if(!db||loading||saving)return;
+  loading=true;const token=epoch;$('refresh').disabled=true;
+  try{
+   const session=read(await db.auth.getSession()).session;
+   if(token!==epoch)return;
+   if(!session){clearData();return;}
+   const response=valid(read(await db.rpc('alumni_family_graph',{manage})));
+   if(token!==epoch)return;
+   tree=response;if(selected&&!byId(selected))selected=null;
+   $('workspace').hidden=false;$('login').hidden=true;$('refresh').hidden=false;
+   $('officer-tools').hidden=!manage;$('officer-note').hidden=!manage;$('import').disabled=tree.nodes.length>0;
+   $('legend').textContent=manage?'Dashed lines = draft connections':'Click a name to explore its connections';
+   layout();renderGraph();renderDetails();search();if(first)fit();
+   notice('');
+  }catch(e){if(token===epoch)clearData(denied(e)?'You do not currently have permission to view this tree.':'Unable to load the family tree: '+(e.message||'Check your connection.'));}
+  finally{if(token===epoch){loading=false;$('refresh').disabled=false;}}
+ }
+ // Preserve positions from the supplied diagram; new unpositioned people are
+ // placed below the original drawing. Legacy tree entries use automatic levels.
+ function layout(){
+  coords.clear();
+  const fixed=tree.nodes.filter(n=>Number.isFinite(n.x)&&Number.isFinite(n.y));
+  const pending=tree.nodes.filter(n=>!fixed.includes(n));
+  for(const n of fixed)coords.set(n.id,{x:n.x+120,y:n.y+65});
+  const xStart=fixed.length?Math.max(...fixed.map(n=>n.x))+360:125;
+  const remaining=new Set(pending.map(n=>n.id)),levels=[];
+  while(remaining.size){
+   let roots=pending.filter(n=>remaining.has(n.id)&&!tree.edges.some(e=>e.confirmed&&e.little===n.id&&remaining.has(e.big)));
+   if(!roots.length)roots=pending.filter(n=>remaining.has(n.id));
+   roots.sort((a,b)=>a.name.localeCompare(b.name));
+   levels.push(roots);for(const n of roots)remaining.delete(n.id);
+  }
+  for(let i=0;i<levels.length;i++){
+   const row=levels[i];for(let j=0;j<row.length;j++){
+    const n=row[j],parent=tree.edges.find(e=>e.little===n.id),big=parent&&coords.get(parent.big);
+    // Bigs are below their Littles, matching the supplied diagram.
+    coords.set(n.id,{x:xStart+j*220,y:big?big.y-130:(fixed.length?Math.max(...fixed.map(n=>n.y))+50:100+(levels.length-1)*130)-i*130});
+   }
+  }
+  const all=[...coords.values()];
+  const minY=Math.min(90,...all.map(p=>p.y));if(minY<90)for(const p of all)p.y+=90-minY;
+  w=Math.max(600,...all.map(p=>p.x+120));h=Math.max(380,...all.map(p=>p.y+90));
+ }
+ function lineage(){
+  if(!selected)return new Set();
+  const ids=new Set([selected]);
+  function follow(key,other){
+   const visited=new Set([selected]),queue=[selected];
+   while(queue.length){const id=queue.shift();for(const edge of tree.edges){if(edge[key]===id&&!visited.has(edge[other])&&byId(edge[other])){visited.add(edge[other]);ids.add(edge[other]);queue.push(edge[other]);}}}
+  }
+  follow('little','big');follow('big','little');return ids;
+ }
+ function renderGraph(){
+  const nodes=$('nodes'),canvas=$('connections'),diagram=$('diagram');
+  nodes.replaceChildren();diagram.style.width=w+'px';diagram.style.height=h+'px';
+  // Cap the bitmap resolution; layout coordinates remain in CSS pixels.
+  const bitmapScale=Math.min(1,4000/Math.max(w,h));
+  canvas.width=Math.max(1,Math.ceil(w*bitmapScale));canvas.height=Math.max(1,Math.ceil(h*bitmapScale));canvas.style.width=w+'px';canvas.style.height=h+'px';
+  const ctx=canvas.getContext('2d');ctx.setTransform(bitmapScale,0,0,bitmapScale,0,0);ctx.clearRect(0,0,w,h);
+  const focus=lineage();
+  for(const e of tree.edges){
+   const a=coords.get(e.big),b=coords.get(e.little);if(!a||!b)continue;
+   const active=selected&&focus.has(e.big)&&focus.has(e.little);
+   ctx.strokeStyle=selected?(active?'#512583':'#e4ddeb'):e.confirmed?'#8d6ba8':'#b78b51';
+   ctx.lineWidth=active?3:2;ctx.setLineDash(e.confirmed?[]:[9,7]);ctx.beginPath();
+   if(Math.abs(b.y-a.y)<65){ctx.moveTo(a.x+(b.x>a.x?90:-90),a.y);ctx.lineTo(b.x+(b.x>a.x?-90:90),b.y);}
+   else {const dir=b.y>a.y?1:-1;ctx.moveTo(a.x,a.y+30*dir);ctx.lineTo(b.x,b.y-30*dir);}
+   ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for(const n of tree.nodes){
+   const p=coords.get(n.id),b=make('button',undefined,'tree-node'+(n.id===selected?' selected':'')+(selected&&!focus.has(n.id)?' dim':'')+(manage&&!n.published?' is-draft':''));b.type='button';b.append(make('span',n.name));if(n.line)b.append(make('small',n.line));if(manage&&!n.published&&!n.line)b.append(make('small','Draft'));
+   b.style.left=(p.x-90)+'px';b.style.top=(p.y-30)+'px';b.setAttribute('aria-pressed',String(n.id===selected));b.onclick=()=>select(n.id,false);nodes.append(b);
+  }
+  if(!tree.nodes.length){const text=make('p',manage?'No family members yet. Import the draft or add a brother.':'No family members have been published yet.');text.style.cssText='padding:45px 28px;color:#6a6070;max-width:400px';nodes.append(text);}
+  $('count').textContent=tree.nodes.length+' brothers · '+tree.edges.length+' connections';
+  applyScale(scale);
+ }
+ function applyScale(next,anchor){
+  const vp=$('viewport'),ext=$('extent');next=Math.max(0.12,Math.min(2.5,next));const cx=anchor?.x??(vp.scrollLeft+vp.clientWidth/2)/scale,cy=anchor?.y??(vp.scrollTop+vp.clientHeight/2)/scale;
+  scale=next;$('diagram').style.transform='scale('+scale+')';ext.style.width=Math.ceil(w*scale)+'px';ext.style.height=Math.ceil(h*scale)+'px';$('zoom-label').textContent=Math.round(scale*100)+'%';
+  vp.scrollLeft=cx*scale-vp.clientWidth/2;vp.scrollTop=cy*scale-vp.clientHeight/2;
+ }
+ function fit(){if(!tree)return;const vp=$('viewport');applyScale(Math.min(1.2,(vp.clientWidth-14)/w,(vp.clientHeight-14)/h),{x:w/2,y:h/2});vp.scrollLeft=0;vp.scrollTop=0;}
+ function select(id,center){
+  if(!byId(id))return;selected=id;$('search').value='';$('results').hidden=true;renderGraph();renderDetails();
+  if(center){applyScale(Math.max(scale,.85),coords.get(id));}
+ }
+ function relationList(box,label,links,key){
+  box.append(make('h3',label));
+  if(!links.length){box.append(make('p','None recorded.'));return;}
+  for(const e of links){const n=byId(e[key]);if(!n)continue;const b=make('button',n.name+(manage&&!e.confirmed?' · review link':''),'relation'+(!e.confirmed?' draft':''));b.type='button';b.onclick=()=>select(n.id,true);box.append(b);}
+ }
+ function renderDetails(){
+  const box=$('details');box.replaceChildren();
+  const n=byId(selected);
+  if(!n){box.append(make('h2','Explore the tree'),make('p','Select a brother to see his Big Brother and Little Brothers.'));return;}
+  box.append(make('h2',n.name),make('p',[n.line||'Crossing line not recorded',manage?(n.published?'Published to alumni':'Officer-only draft'):null].filter(Boolean).join(' · ')));
+  relationList(box,'Big Brother',tree.edges.filter(e=>e.little===n.id),'big');
+  relationList(box,'Little Brothers',tree.edges.filter(e=>e.big===n.id),'little');
+  if(manage){const b=make('button','Edit brother','family-primary');b.type='button';b.onclick=()=>edit(n.id);box.append(b);}
+ }
+ function search(){
+  const term=$('search').value.trim().toLowerCase(),r=$('results');r.replaceChildren();r.hidden=!term||!tree;if(r.hidden)return;
+  const hits=tree.nodes.filter(n=>(n.name+' '+(n.line||'')).toLowerCase().includes(term));
+  if(!hits.length){r.append(make('p','No matching brothers.'));return;}
+  for(const n of hits){const b=make('button',n.name+(n.line?' · '+n.line:''));b.type='button';b.onclick=()=>select(n.id,true);r.append(b);}
+ }
+ function edit(id=null){
+  if(!manage||!tree)return;
+  editId=id;const n=byId(id),edge=tree.edges.find(e=>e.little===id);
+  bigChoice=edge?.big||'';
+  $('editor-title').textContent=id?'Edit brother':'Add brother';$('edit-name').value=n?.name||'';$('edit-line').value=n?.line||'';$('edit-published').checked=!!n?.published;
+  $('edit-x').value=n?.x??'';$('edit-y').value=n?.y??'';$('edit-search').value='';$('edit-reviewed').checked=!!edge?.confirmed;$('edit-notice').textContent='';drawChoices();$('editor').showModal();
+ }
+ function drawChoices(){
+  const term=$('edit-search').value.trim().toLowerCase(),box=$('edit-big');box.replaceChildren();
+  const none=make('option','None / not recorded');none.value='';box.append(none);
+  const possible=tree.nodes.filter(n=>n.id!==editId&&(n.id===bigChoice||(n.name+' '+(n.line||'')).toLowerCase().includes(term)));
+  possible.sort((a,b)=>a.name.localeCompare(b.name));
+  for(const n of possible){const o=make('option',n.name+(n.line?' · '+n.line:''));o.value=n.id;box.append(o);}
+  box.value=bigChoice;$('edit-reviewed').disabled=!bigChoice;
+ }
+ async function save(e){
+  e.preventDefault();if(!tree||!manage||saving)return;
+  const token=epoch,x=$('edit-x').value,y=$('edit-y').value;
+  if((x==='')!==(y==='')){$('edit-notice').textContent='Enter both coordinates, or leave both blank.';return;}
+  const published=$('edit-published').checked;
+  if(published&&!confirm('Confirm permission to show this name to approved alumni. Only Reviewed Big connections with published endpoints will be visible.'))return;
+  const reviewed=!!bigChoice&&$('edit-reviewed').checked;
+  if(reviewed&&!confirm('Confirm that this Big Brother relationship is accurate.'))return;
+  saving=true;$('save').disabled=true;$('edit-notice').textContent='Saving…';
+  try{
+   const id=read(await db.rpc('alumni_family_save_graph',{p_id:editId,p_name:$('edit-name').value.trim(),p_line:$('edit-line').value.trim(),p_published:published,p_x:x===''?null:Number(x),p_y:y===''?null:Number(y),p_bigs:reviewed?[bigChoice]:[],p_drafts:bigChoice&&!reviewed?[bigChoice]:[]}));
+   if(epoch!==token)return;$('editor').close();selected=id;saving=false;await refresh();if(tree&&byId(id))select(id,true);if(tree)notice('Brother saved.');
+  }catch(err){if(epoch===token){if(denied(err))clearData('Officer access is no longer available.');else $('edit-notice').textContent=err.message||'Unable to save.';}}
+  finally{if(epoch===token){saving=false;$('save').disabled=false;}}
+ }
+ async function importDraft(file){
+  if(!file||!manage||!tree||tree.nodes.length||saving)return;
+  const token=epoch;
+  try{
+   if(file.size>500000)throw new Error('The draft file is too large.');
+   const d=JSON.parse(await file.text());
+   if(epoch!==token)return;
+   if(d.format!=='beta-epsilon-family-draft-v1'||!Array.isArray(d.nodes)||!Array.isArray(d.edges))throw new Error('Select the Beta Epsilon family tree draft JSON file.');
+   if(!confirm('Import '+d.nodes.length+' names and '+d.edges.length+' possible links into the empty family tree? All will be private, unreviewed drafts. Check the names, direction of relationships, and permissions before publishing.'))return;
+   saving=true;$('import').disabled=true;
+   const count=read(await db.rpc('alumni_family_import_draft',{payload:d}));
+   if(epoch!==token)return;saving=false;await refresh(true);if(tree)notice(count+' private draft entries imported. Review each before publishing.');
+  }catch(err){if(epoch===token){if(denied(err))clearData('Officer access is no longer available.');else notice(err.message||'Import failed.',true);}}
+  finally{if(epoch===token){saving=false;$('file').value='';$('import').disabled=!!tree?.nodes.length;}}
+ }
+ $('search').oninput=search;$('search').onkeydown=e=>{if(e.key==='Escape')$('results').hidden=true;else if(e.key==='Enter'){const b=$('results').querySelector('button');if(b&&!$('results').hidden)b.click();}};
+ $('zoom-in').onclick=()=>tree&&applyScale(scale*1.25);$('zoom-out').onclick=()=>tree&&applyScale(scale/1.25);$('fit').onclick=fit;
+ $('clear').onclick=()=>{if(!tree)return;selected=null;$('search').value='';$('results').hidden=true;renderGraph();renderDetails();fit();};
+ $('add').onclick=()=>edit();$('import').onclick=()=>$('file').click();$('file').onchange=()=>importDraft($('file').files[0]);$('refresh').onclick=()=>refresh();
+ $('edit-search').oninput=drawChoices;$('edit-big').onchange=()=>{bigChoice=$('edit-big').value;$('edit-reviewed').checked=false;$('edit-reviewed').disabled=!bigChoice;};$('edit-form').onsubmit=save;$('close').onclick=()=>{if(!saving)$('editor').close();};$('editor').addEventListener('cancel',e=>{if(saving)e.preventDefault();});
+ const vp=$('viewport');vp.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,sx:vp.scrollLeft,sy:vp.scrollTop};vp.setPointerCapture(e.pointerId);});vp.addEventListener('pointermove',e=>{if(drag){vp.scrollLeft=drag.sx-(e.clientX-drag.x);vp.scrollTop=drag.sy-(e.clientY-drag.y);}});for(const evt of ['pointerup','pointercancel','lostpointercapture'])vp.addEventListener(evt,()=>drag=null);
+ // Re-check officer/approved status on returning to the tab and regularly;
+ // do not cache member names, imported files or relationship data on disk.
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});window.addEventListener('pageshow',e=>{if(e.persisted){clearData('Checking your access…');refresh(true);}});setInterval(()=>{if(tree)refresh();},45000);
+ (async()=>{
+  if(!configured()){clearData('Alumni services are not configured. Keep your current alumni/settings.js.');return;}
+  try{
+   await loadSDK();
+   const auth=manage?{storage:sessionStorage,storageKey:'beta-epsilon-officer-session',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false};
+   db=window.supabase.createClient(chapter.supabaseUrl,chapter.publishableKey,{auth});
+   db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearData();});
+   await refresh(true);
+  }catch(e){clearData(e.message||'Unable to initialize family tree.');}
+ })();
+})();
