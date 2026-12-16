@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const page = document.querySelector('main').dataset.page;
 let db, user, profile, isApproved = false, demo = false, tree = [];
+let recovery = page==='portal' && new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
 let photoEpoch=0, photoUrl='', photoBusy=false;
 const photoNotice=message=>{if($('photoStatus'))$('photoStatus').textContent=message;};
 function clearPhoto(){
@@ -115,7 +116,11 @@ function showLogin(message=''){
  $('loginForm').hidden=false;$('resetForm').hidden=true;status(message);
  if(db){$('loginForm').querySelector('button').disabled=false;$('forgot').disabled=false;}
 }
+function showRecovery(){
+ recovery=true;clearPrivate();$('dashboard').hidden=true;$('account').hidden=false;$('loginForm').hidden=true;$('resetForm').hidden=false;$('preview').hidden=true;status('Choose your new password.');
+}
 async function showDashboard(){
+ if(recovery){showRecovery();return;}
  $('account').hidden=true;$('dashboard').hidden=false;$('preview').hidden=true;
  $('welcome').textContent='Welcome, '+(profile.first_name||'Brother')+'.';
  $('membership').textContent=demo?'Design preview • No records or payments are connected.':isApproved?'Your alumni website access is approved.':profile.requested_portal?(profile.status==='declined'?'Website access was declined. Contact the chapter if you need assistance.':'Your website access request is awaiting chapter review.'):'Newsletter account. You can request website access below.';
@@ -190,9 +195,12 @@ function renderTree(){
 }
 async function signInSession(){
  const session=read(await db.auth.getSession()).session;
+ if(recovery){if(session)showRecovery();else{recovery=false;showLogin('This recovery link is invalid or expired. Request a new one.');}return;}
  if(!session){showLogin();return}
- user=read(await db.auth.getUser()).user;
- await reloadProfile();await showDashboard();
+ const currentUser=read(await db.auth.getUser()).user;
+ if(recovery){showRecovery();return;}
+ user=currentUser;
+ await reloadProfile();if(recovery){showRecovery();return;}await showDashboard();
 }
 async function savePrefs(value,requested){
  read(await db.from('alumni_profiles').update({newsletter:value,requested_portal:requested}).eq('id',user.id).select('id').single());
@@ -227,8 +235,9 @@ onForm('loginForm',async(d,f)=>{
  f.reset();await signInSession();status('');
 });
 onForm('resetForm',async(d,f)=>{
+ if(!recovery)throw new Error('Request a new password recovery link first.');
  if(d.get('password')!==d.get('confirm'))throw new Error('Passwords do not match.');
- read(await db.auth.updateUser({password:d.get('password')}));f.reset();await db.auth.signOut();showLogin('Password updated. Sign in using your new password.');
+ read(await db.auth.updateUser({password:d.get('password')}));f.reset();read(await db.auth.signOut({scope:'local'}));recovery=false;showLogin('Password updated. Sign in using your new password.');
 });
 onForm('prefsForm',async(d)=>savePrefs(d.has('newsletter'),isApproved||d.has('portal')));
 onForm('recommendForm',async(d,f)=>{
@@ -279,11 +288,10 @@ async function init(){
     status('Select Unsubscribe to stop future newsletter emails.'); $('confirmUnsubscribe').disabled=false;
     $('confirmUnsubscribe').onclick=async()=>{try{$('confirmUnsubscribe').disabled=true;read(await db.rpc('unsubscribe_alumni',{token}));status('If this link matched a subscription, it is now unsubscribed.');history.replaceState(null,'',location.pathname)}catch(e){status(e.message,true);$('confirmUnsubscribe').disabled=false}};return;
   }
-  let recovery=false;
-  db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recovery=true;clearPrivate();$('dashboard').hidden=true;$('account').hidden=false;$('loginForm').hidden=true;$('resetForm').hidden=false;status('Choose your new password.');}
+  db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){showRecovery();}
     if(event==='SIGNED_OUT'&&!demo&& !recovery) showLogin('Signed out.');
   });
-  await db.auth.getSession();if(!recovery)await signInSession();
+  await signInSession();
  }catch(e){if(page==='portal')showLogin();status(e.message||'Unable to connect. Please try again.',true)}
 }
 init();
