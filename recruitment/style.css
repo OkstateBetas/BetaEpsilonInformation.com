@@ -1,0 +1,445 @@
+.week-title {
+    color: #4c1d95;
+    font-size: 24px;
+    margin-bottom: 20px;
+    padding-bottom: 8px;
+
+    border-bottom:
+        2px solid
+        rgba(76, 29, 149, 0.25);
+}
+
+/* EVENT SECTIONS */
+
+.event-item {
+    width: 100%;
+    max-width: 100%;
+
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+
+    overflow-wrap: anywhere;
+
+    border-bottom:
+        1px solid
+        rgba(0, 0, 0, 0.1);
+}
+
+.event-item h4 {
+    margin-bottom: 8px;
+    color: #4c1d95;
+}
+
+.event-item p {
+    margin-bottom: 4px;
+}
+
+/* LOCATION BUTTON */
+
+.location-link {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+
+    max-width: 100%;
+
+    color: #5b21b6;
+    font-weight: bold;
+    text-decoration: none;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+
+    transition:
+        transform 0.2s ease,
+        opacity 0.2s ease;
+}
+
+button.location-link {
+    border: none;
+    padding: 0;
+    background: none;
+
+    font-family: inherit;
+    font-size: inherit;
+    text-align: left;
+
+    cursor: pointer;
+}
+
+/* PIN EMOJI */
+
+.location-pin {
+    display: inline-block;
+    flex-shrink: 0;
+    text-decoration: none;
+    line-height: 1;
+}
+
+/* ONLY THE LOCATION NAME IS UNDERLINED */
+
+.location-name {
+    display: inline;
+    max-width: 100%;
+
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+/* LOCATION HOVER EFFECT */
+
+.location-link:hover {
+    transform: translateY(-1px);
+    opacity: 0.75;
+    text-decoration: none;
+}
+
+.location-link:hover .location-name {
+    text-decoration: none;
+}
+
+/* KEYBOARD FOCUS */
+
+.location-link:focus-visible {
+    outline: 3px solid #6b21a8;
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+
+.tbd-location {
+    cursor: pointer;
+}
+
+/* LAKE DAY NOTE */
+
+.lake-note {
+    margin-top: 10px;
+    padding: 10px 12px;
+
+    background: rgba(107, 33, 168, 0.08);
+
+    border-left:
+        4px solid
+        #6b21a8;
+
+    border-radius: 6px;
+
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+/* SCHEDULE MESSAGE */
+
+.schedule-message {
+    margin-top: 25px;
+}
+
+.schedule-message p {
+    margin-bottom: 15px;
+}
+
+.schedule-update {
+    padding: 12px;
+
+    border-left:
+        4px solid
+        #6b21a8;
+
+    background:
+        rgba(107, 33, 168, 0.08);
+}
+
+/* CONTACT BOX */
+
+.contact-box {
+    width: 100%;
+    max-width: 100%;
+
+    margin-top: 25px;
+    padding: 20px;
+
+    border:
+        2px solid
+        #6b21a8;
+
+    border-radius: 12px;
+    text-align: center;
+
+    background:
+        rgba(107, 33, 168, 0.06);
+}
+
+.contact-box h4 {
+    margin-top: 0;
+    margin-bottom: 10px;
+
+    color: #4c1d95;
+    font-size: 22px;
+}
+
+.contact-box p {
+    margin-bottom: 15px;
+}
+
+.contact-btn {
+    display: inline-block;
+    max-width: 100%;
+
+    padding: 12px 20px;
+
+    color: white;
+    background: #5b21b6;
+
+    border:
+        2px solid
+        #5b21b6;
+
+    border-radius: 8px;
+
+    text-decoration: none;
+    font-weight: bold;
+
+    overflow-wrap: anywhere;
+
+    transition:
+        transform 0.2s ease,
+        opacity 0.2s ease;
+}
+
+.contact-btn:hover {
+    transform: translateY(-2px);
+    opacity: 0.88;
+    text-decoration: none;
+}
+
+/* MAP MENU BACKGROUND */
+
+.map-menu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+
+    width: 100%;
+    max-width: 100%;
+
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+
+    padding: 20px;
+
+    background:
+        rgba(0, 0, 0, 0.65);
+
+    opacity: 0;
+    visibility: hidden;
+
+    overflow-x: hidden;
+
+    transition:
+        opacity 0.25s ease,
+        visibility 0.25s ease;
+}
+
+.map-menu-overlay.active {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* MAP MENU */
+
+.map-menu {
+    width: 100%;
+    max-width: 460px;
+
+    background: white;
+
+    border-radius: 20px;
+    overflow: hidden;
+
+    transform: translateY(40px);
+
+    transition:
+        transform 0.3s ease;
+
+    box-shadow:
+        0 20px 50px
+        rgba(0, 0, 0, 0.35);
+}
+
+.map-menu-overlay.active .map-menu {
+    transform: translateY(0);
+}
+
+/* MAP MENU HEADER */
+
+.map-menu-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    padding: 22px 22px 18px;
+}
+
+.map-menu-pin {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 48px;
+    height: 48px;
+
+    flex-shrink: 0;
+
+    background:
+        rgba(107, 33, 168, 0.1);
+
+    border-radius: 50%;
+    font-size: 24px;
+}
+
+.map-menu-label {
+    margin-bottom: 2px;
+
+    color: #6b7280;
+
+    font-size: 13px;
+    font-weight: bold;
+
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+}
+
+.map-menu-header h4 {
+    color: #4c1d95;
+    font-size: 22px;
+    line-height: 1.25;
+}
+
+.map-menu-divider {
+    height: 1px;
+
+    background:
+        rgba(0, 0, 0, 0.1);
+}
+
+/* MAP MENU OPTIONS */
+
+.map-menu-option {
+    width: 100%;
+    max-width: 100%;
+
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    padding: 18px 22px;
+
+    border: none;
+
+    border-bottom:
+        1px solid
+        rgba(0, 0, 0, 0.08);
+
+    background: white;
+    color: #4c1d95;
+
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: bold;
+
+    text-align: left;
+    text-decoration: none;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        padding-left 0.2s ease;
+}
+
+.map-menu-option:hover {
+    background:
+        rgba(107, 33, 168, 0.08);
+
+    padding-left: 27px;
+    text-decoration: none;
+}
+
+.map-menu-option:focus-visible {
+    outline: 3px solid #6b21a8;
+    outline-offset: -3px;
+}
+
+.map-option-icon {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 30px;
+    flex-shrink: 0;
+
+    font-size: 20px;
+}
+
+.cancel-option {
+    color: #7f1d1d;
+    border-bottom: none;
+}
+
+/* TBD LOCATION MESSAGE */
+
+.location-notice {
+    position: fixed;
+    left: 50%;
+    bottom: 25px;
+    z-index: 60;
+
+    width: calc(100% - 40px);
+    max-width: 500px;
+
+    padding: 14px 18px;
+
+    color: white;
+
+    background:
+        rgba(38, 20, 61, 0.96);
+
+    border-radius: 10px;
+
+    text-align: center;
+    font-weight: bold;
+
+    opacity: 0;
+    pointer-events: none;
+
+    transform:
+        translate(-50%, 20px);
+
+    transition:
+        opacity 0.3s ease,
+        transform 0.3s ease;
+}
+
+.location-notice.show {
+    opacity: 1;
+
+    transform:
+        translate(-50%, 0);
+}
+
+
+body.menu-open{overflow:hidden}.recruit{max-width:960px}.recruit h2{font-size:2rem}.recruit .tile{display:flex;flex-direction:column;align-items:start}.tile p{flex:1}.info-card{max-width:800px;margin:auto}.info-card p{margin:12px 0;overflow-wrap:anywhere}.info-card hr{margin:30px 0;border:0}.info-card strong,.event-item h4,.week-title{color:var(--purple)}.event-item h4,.week-title{font:500 1.65rem var(--display)}.week-title{font-size:2.6rem;scroll-margin-top:24px}.weeks{display:flex;gap:22px;max-width:800px;margin:0 auto 32px;color:var(--purple);font-weight:bold}.contact-btn{background:var(--purple);border:0}.map-menu-overlay{align-items:center}.map-menu{color:var(--deep)}.map-menu button{cursor:pointer}
+.recruit .info-card ul{margin-left:1.5em;margin-bottom:14px}
+.recruit .map-menu-option{font-family:var(--sans)}
+@media(max-width:600px){.map-menu-overlay{padding:12px;align-items:flex-end}.map-menu{max-height:calc(100vh - 30px);overflow-y:auto}.weeks{flex-wrap:wrap}}
+
+.chapterseal{width:min(64%,240px);justify-self:center}
+@media(max-width:680px){.chapterseal{width:115px}.hero-inner h1{font-size:clamp(2rem,8vw,3rem);overflow-wrap:anywhere}}
