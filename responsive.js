@@ -40,7 +40,7 @@
     else media.addListener(reset);
     reset();
   }
-  disclosure(document.querySelector('.header .header-inner > nav'), 'Menu', '(max-width: 1000px)', true);
-  disclosure(document.querySelector('.officer-page #side-nav'), 'Dashboard menu', '(max-width: 767px)', true);
-  disclosure(document.querySelector('.family-filters'), 'Tree filters', '(max-width: 767px)');
+  disclosure(document.querySelector('.header .header-inner > nav'), 'Menu', '(max-width: 1000px) and (hover: none) and (pointer: coarse)', true);
+  disclosure(document.querySelector('.officer-page #side-nav'), 'Dashboard menu', '(max-width: 767px) and (hover: none) and (pointer: coarse)', true);
+  disclosure(document.querySelector('.family-filters'), 'Tree filters', '(max-width: 767px) and (hover: none) and (pointer: coarse)');
 })();

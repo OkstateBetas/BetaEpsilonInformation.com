@@ -1,9 +1,9 @@
 /* Beta Epsilon — responsive enhancements.
-   Loaded last. Desktop identity, authentication and data handling are unchanged. */
+   Loaded last. Touch-first narrow devices get mobile controls; mouse/trackpad computers keep desktop controls. */
 .mobile-disclosure { display: none; }
 .mobile-disclosure:focus-visible { outline: 3px solid #a66ddd; outline-offset: 3px; }
 .mobile-disclosure-icon { font: 1.15rem/1 Arial, sans-serif; }
-@media (max-width: 1000px) {
+@media (max-width: 1000px) and (hover: none) and (pointer: coarse) {
   .header .header-inner { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
   .header .brand { min-width: 0; flex: 1; }
   .header .brand > span:last-child { min-width: 0; }
@@ -23,7 +23,7 @@
   .officer-page #dashboard { grid-template-columns: 205px minmax(0,1fr); }
   .officer-page .stat strong { font-size: clamp(1.3rem, 2.7vw, 1.8rem); font-variant-numeric: tabular-nums; }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
   .wrap { width: calc(100% - 36px); }
   .header .header-inner { min-height: 0; padding-block: 10px; }
   .header .brand strong { font-size: 1.02rem; }
@@ -184,7 +184,7 @@
   #workspace:fullscreen #viewport,#workspace.expanded #viewport { height:60dvh; min-height:240px; }
   #workspace:fullscreen .family-details,#workspace.expanded .family-details { max-height:none; }
 }
-@media (max-width: 380px) {
+@media (max-width: 380px) and (hover: none) and (pointer: coarse) {
   .wrap { width:calc(100% - 28px); }
   .header .brand-logo-frame { width:48px; height:48px; flex-basis:48px; padding:5px; }
   .header .brand strong { font-size:.9rem; letter-spacing:.04em; }
@@ -204,18 +204,18 @@
   .account-layout .form-grid { grid-template-columns:minmax(0,1fr); }
   .account-layout .alumni-panel { min-width:0; }
 }
-@media (max-width:767px) {
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
   .officer-page .stat strong { font-size:clamp(1rem,3.95vw,1.75rem); overflow-wrap:anywhere; }
   .alumni-panel input[type=file] { width:100%; }
 }
-@media (max-width:350px) {
+@media (max-width: 350px) and (hover: none) and (pointer: coarse) {
   .officer-page .stats { grid-template-columns:minmax(0,1fr); }
   .officer-page .stat strong { font-size:1.55rem; }
 }
 
 /* Centered mobile text — Beta Epsilon.
-   Only phone-width layouts change; desktop and tablet rules remain intact. */
-@media (max-width: 767px) {
+   Only touch-first phone-width layouts change; desktop rules remain intact. */
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
   /* Public website and recruitment: center the complete content column. */
   .hero, .section, .principle-strip, .footer-grid, .footer-bottom {
     text-align: center;
@@ -296,4 +296,28 @@
   .family-intro > div { flex-basis: 100%; }
   .family-intro p:last-child { margin-inline: auto; }
   .family-login { margin-inline: auto; }
+}
+
+/* Compact desktop windows keep the original navigation and data tables.
+   They may still wrap/resize so that desktop zoom and window resizing remain usable. */
+@media (max-width: 1000px) {
+  .hero-grid > *, .mission-section > *, .connect-section > *, .footer-grid > * { min-width: 0; }
+  .account-layout > *, .alumni-panel { min-width: 0; }
+}
+@media (max-width: 1000px) and (hover: hover) and (pointer: fine) {
+  .header .header-inner > nav { display: flex; flex-wrap: wrap; }
+}
+@media (min-width: 560px) and (max-width: 767px) and (hover: hover) and (pointer: fine) {
+  .officer-page #dashboard { display: grid; grid-template-columns: 160px minmax(0,1fr); }
+  .officer-page .side { border-right: 1px solid var(--officer-line); border-bottom: 0; }
+  .officer-page #side-nav { display: grid; overflow: visible; }
+  .officer-page #side-nav button { white-space: normal; }
+  .officer-page .side-account { display: grid; }
+  .officer-page .workspace-heading { flex-wrap: wrap; }
+}
+/* Very narrow desktop windows need compact spacing, not phone-only menus. */
+@media (max-width: 559px) and (hover: hover) and (pointer: fine) {
+  .officer-page #side-nav { display: flex; flex-wrap: wrap; overflow: visible; }
+  .officer-page #side-nav button { white-space: normal; }
+  .officer-page .workspace-heading { flex-wrap: wrap; }
 }
