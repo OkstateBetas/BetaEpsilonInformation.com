@@ -40,15 +40,14 @@ async function refreshPhoto(){
    if(epoch===photoEpoch&&user?.id===uid){$('photoSave').disabled=!isApproved||photoBusy;$('photoFile').disabled=!isApproved||photoBusy;}
  }
 }
-function hasPaymentLink(){
- try{const u=new URL(chapter.donationUrl);return u.protocol==='https:'&&!u.username&&!u.password?u:null;}catch{return null;}
-}
-function checkoutLink(donationId){
- const u=hasPaymentLink();if(!u)return null;
- // An opaque reference is useful for Stripe reconciliation; no email, payment
- // credentials or private donor note is put in the URL. It is NOT proof of payment.
- if(u.hostname==='buy.stripe.com'&&donationId)u.searchParams.set('client_reference_id',donationId);
- return u.href;
+const donationLinks = Object.freeze({
+ 'Cash App':'https://cash.app/$OklahomaStateBetas',
+ 'Venmo':'https://venmo.com/u/Okstatebetas'
+});
+function paymentsEnabled(){return chapter.donationsEnabled===true;}
+function resetDonationPayment(){
+ const link=$('payment'); if(link){link.hidden=true;link.removeAttribute('href');}
+ if($('donationReceipt'))$('donationReceipt').textContent='';
 }
 
 const status = (message, error = false) => {
@@ -106,7 +105,7 @@ async function reloadProfile() {
 }
 function clearPrivate(){
  clearPhoto();
- if($('payment')){$('payment').hidden=true;$('payment').removeAttribute('href');}
+ resetDonationPayment();
  $('privateContent').hidden=true;$('portalLinks').hidden=true;
  for(const id of ['eventList','familyTree','recommendList','donationList','issues'])$(id).replaceChildren();
  tree=[];isApproved=false;profile=null;user=null;
@@ -140,7 +139,7 @@ async function showDashboard(){
   db.from('alumni_rsvps').select('event_id,response').eq('user_id',user.id),
   db.from('alumni_family').select('id,display_name,crossing_line,big_id').eq('published',true).order('display_name'),
   db.from('alumni_recommendations').select('category,body,status').eq('user_id',user.id).order('created_at',{ascending:false}),
-  db.from('alumni_donations').select('id,amount,purpose,recognition,status').eq('user_id',user.id).order('created_at',{ascending:false})
+  db.from('alumni_donations').select('id,amount,purpose,recognition,status,payment_method,donation_reference').eq('user_id',user.id).order('created_at',{ascending:false})
  ]);
  const answers=new Map(read(rsvps).map(r=>[r.event_id,r.response]));
  list('eventList',read(events),'No upcoming tailgates or reunions have been published.',event=>{
@@ -155,20 +154,19 @@ async function showDashboard(){
  });
  tree=read(family);renderTree();
  list('recommendList',read(recs),'Your submitted recommendations will appear here.',r=>card((r.category==='Tailgate or reunion'?'Alumni Event':r.category)+' · '+r.status,r.body));
- const records=read(donations), paymentEnabled=!!hasPaymentLink();
- $('payment').hidden=true;$('payment').removeAttribute('href');
- $('paymentNotice').hidden=paymentEnabled;
- $('paymentInstructions').hidden=!paymentEnabled;
- list('donationList',records,'Your recorded contribution intentions will appear here.',d=>{
-   const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(d.amount);
-   const c=card(money+' · '+d.status,d.purpose+' · '+(d.recognition==='public'?'Public recognition permitted':'Private recognition'));
-   if(paymentEnabled&&d.status==='Intent recorded'){
-     const link=el('a','Pay '+money+' on secure checkout ↗','alumni-button secondary-button payment-action');
-     link.href=checkoutLink(d.id);link.target='_blank';link.rel='noopener noreferrer';
-     c.append(el('p','If you have already paid, wait for chapter verification before paying again.','source'),link);
-   }
-   return c;
- });
+ const records=read(donations);
+  resetDonationPayment();
+  $('paymentNotice').textContent=paymentsEnabled()?'Save your details before paying.':'Online payments are not enabled yet. Please contact osuslb@gmail.com.';
+  $('paymentNotice').hidden=false;
+  $('paymentInstructions').hidden=!paymentsEnabled();
+  list('donationList',records,'Your recorded contribution intentions will appear here.',d=>{
+    const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(d.amount);
+    const c=card(money+' · '+d.status,d.purpose+' · '+(d.recognition==='public'?'Public recognition requested':'Private recognition'));
+    c.append(el('p','Payment method: '+(d.payment_method||'Not recorded'),'source'));
+    if(d.donation_reference)c.append(el('p','Reference: '+d.donation_reference,'source'));
+    if(d.status==='Intent recorded')c.append(el('p','Payment has not been verified. Do not submit or pay again if you already paid.','source'));
+    return c;
+  });
 }
 function renderTree(){
  const box=$('familyTree');box.replaceChildren();const term=$('treeSearch').value.toLowerCase().trim();
@@ -237,11 +235,21 @@ onForm('recommendForm',async(d,f)=>{
  read(await db.from('alumni_recommendations').insert({user_id:user.id,category:d.get('category'),body:d.get('body').trim()}));f.reset();await showDashboard();status('Your recommendation was sent to the chapter.');
 });
 onForm('donationForm',async(d,f)=>{
- const record=read(await db.from('alumni_donations').insert({user_id:user.id,amount:Number(d.get('amount')),purpose:d.get('purpose'),note:d.get('note').trim(),recognition:d.get('recognition')}).select('id').single());
- f.reset();await showDashboard();
- const url=checkoutLink(record.id);
- if(url){$('payment').href=url;$('payment').hidden=false;status('Donation details saved. Continue to secure checkout to make the payment; no money has been collected yet.');$('payment').focus();}
- else status('Contribution intention recorded. No payment has been processed.');
+ if(!user||!isApproved)throw new Error('Approved portal access is required.');
+ const method=d.get('payment_method');
+ if(!Object.hasOwn(donationLinks,method))throw new Error('Choose a payment method.');
+ const amount=Number(d.get('amount'));
+ if(!Number.isFinite(amount)||amount<1||amount>1000000)throw new Error('Enter a valid amount.');
+ const uid=user.id;
+ const record=read(await db.from('alumni_donations').insert({user_id:uid,amount,purpose:d.get('purpose'),note:d.get('note').trim(),recognition:d.get('recognition'),payment_method:method}).select('id,donation_reference').single());
+ f.reset();
+ try{await showDashboard();}catch(e){status('Donation details saved, but history could not refresh. Do not submit again. Reference: '+record.donation_reference,true);return;}
+ if(user?.id!==uid||!isApproved)return;
+ $('donationReceipt').textContent='Saved reference: '+record.donation_reference+' · Amount: $'+amount.toFixed(2)+' · '+method;
+ if(paymentsEnabled()){
+   $('payment').href=donationLinks[method];$('payment').textContent='Continue to '+method+' ↗';$('payment').hidden=false;
+   status('Donation details saved. No money has been collected.');$('payment').focus();
+ }else status('Donation details saved. Online payments are disabled; no money has been collected.');
 });
 async function init(){
  if(page==='portal'){
