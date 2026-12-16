@@ -48,7 +48,7 @@
  }
  // Preserve positions from the supplied diagram; new unpositioned people are
  // placed below the original drawing. Legacy tree entries use automatic levels.
- function layout(){
+ function originalLayout(){
   coords.clear();
   const fixed=tree.nodes.filter(n=>Number.isFinite(n.x)&&Number.isFinite(n.y));
   const pending=tree.nodes.filter(n=>!fixed.includes(n));
@@ -72,6 +72,20 @@
   const minY=Math.min(90,...all.map(p=>p.y));if(minY<90)for(const p of all)p.y+=90-minY;
   w=Math.max(600,...all.map(p=>p.x+120));h=Math.max(380,...all.map(p=>p.y+90));
  }
+ // Automatic forest layout: allocate one column per leaf, center each Big over its Littles.
+ function layout(){
+  if($('layout-mode').value==='original'){originalLayout();return;}
+  coords.clear();const children=new Map(tree.nodes.map(n=>[n.id,[]])),parents=new Set();
+  for(const e of tree.edges){if(children.has(e.big)&&children.has(e.little)&&!parents.has(e.little)){children.get(e.big).push(e.little);parents.add(e.little);}}
+  const order=(a,b)=>byId(a).name.localeCompare(byId(b).name);for(const list of children.values())list.sort(order);
+  let column=0,maxDepth=0;const seen=new Set();
+  function place(id,depth){if(seen.has(id))return null;seen.add(id);maxDepth=Math.max(maxDepth,depth);const xs=children.get(id).map(c=>place(c,depth+1)).filter(x=>x!==null);const x=xs.length?(xs[0]+xs[xs.length-1])/2:150+column++*250;coords.set(id,{x,y:depth});return x;}
+  for(const id of [...children.keys()].filter(id=>!parents.has(id)).sort(order)){place(id,0);column+=.35;}
+  for(const id of children.keys())if(!seen.has(id)){place(id,0);column+=.35;}
+  for(const pos of coords.values())pos.y=70+(maxDepth-pos.y)*142;
+  w=Math.max(600,...[...coords.values()].map(p=>p.x+150));h=Math.max(380,140+maxDepth*142);
+ }
+ $('layout-mode').onchange=()=>{if(tree){layout();renderGraph();fit();}};
  function lineage(){
   if(!selected)return new Set();
   const ids=new Set([selected]);
@@ -101,15 +115,15 @@
   for(const e of tree.edges){
    const a=coords.get(e.big),b=coords.get(e.little);if(!a||!b)continue;
    const active=selected&&focus.has(e.big)&&focus.has(e.little);
-   ctx.strokeStyle=selected?(active?'#512583':'#e4ddeb'):e.confirmed?'#8d6ba8':'#b78b51';
-   ctx.globalAlpha=context.has(e.big)&&context.has(e.little)?1:.12;ctx.lineWidth=active?3:2;ctx.setLineDash(e.confirmed?[]:[9,7]);ctx.beginPath();
+   ctx.strokeStyle=selected?(active?'#512583':'#e4ddeb'):e.confirmed?'#79539d':'#98713d';
+   ctx.globalAlpha=context.has(e.big)&&context.has(e.little)?1:.12;ctx.lineWidth=active?5:3.5;ctx.setLineDash(e.confirmed?[]:[9,7]);ctx.beginPath();
    if(Math.abs(b.y-a.y)<65){ctx.moveTo(a.x+(b.x>a.x?90:-90),a.y);ctx.lineTo(b.x+(b.x>a.x?-90:90),b.y);}
-   else {const dir=b.y>a.y?1:-1;ctx.moveTo(a.x,a.y+30*dir);ctx.lineTo(b.x,b.y-30*dir);}
+   else {const dir=b.y>a.y?1:-1;ctx.moveTo(a.x,a.y+30*dir);const end=b.y-30*dir;if($('layout-mode').value==='automatic'){const mid=(a.y+b.y)/2;ctx.lineTo(a.x,mid);ctx.lineTo(b.x,mid);}ctx.lineTo(b.x,end);}
    ctx.stroke();
   }
   ctx.setLineDash([]);ctx.globalAlpha=1;
   for(const n of tree.nodes){
-   const p=coords.get(n.id),b=make('button',undefined,'tree-node'+(n.id===selected?' selected':'')+(selected&&!focus.has(n.id)?' dim':'')+(manage&&!n.published?' is-draft':''));b.type='button';b.classList.toggle('filter-muted',!context.has(n.id));b.classList.toggle('filter-context',context.has(n.id)&&!hits.has(n.id));b.dataset.semester=crossing(n).semester;b.append(make('span',n.name));if(n.line)b.append(make('small',n.line));if(manage&&!n.published&&!n.line)b.append(make('small','Draft'));
+   const p=coords.get(n.id),b=make('button',undefined,'tree-node'+(n.id===selected?' selected':'')+(selected&&!focus.has(n.id)?' dim':'')+(manage&&!n.published?' is-draft':''));b.type='button';b.classList.toggle('filter-muted',!context.has(n.id));b.classList.toggle('filter-context',context.has(n.id)&&!hits.has(n.id));b.dataset.semester=crossing(n).semester;b.append(make('span',n.name));b.append(make('small',n.line||'Class not recorded'));if(manage&&!n.published)b.append(make('small','Draft','draft-label'));
    b.style.left=(p.x-90)+'px';b.style.top=(p.y-30)+'px';b.setAttribute('aria-pressed',String(n.id===selected));b.onclick=()=>select(n.id,false);nodes.append(b);
   }
   if(!tree.nodes.length){const text=make('p',manage?'No family members yet. Import the draft or add a brother.':'No family members have been published yet.');text.style.cssText='padding:45px 28px;color:#6a6070;max-width:400px';nodes.append(text);}
