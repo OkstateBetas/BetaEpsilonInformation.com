@@ -243,6 +243,3 @@
    db=window.supabase.createClient(chapter.supabaseUrl,chapter.publishableKey,{auth});
    db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')clearData();});
    await refresh(true);
-  }catch(e){clearData(e.message||'Unable to initialize family tree.');}
- })();
-})();
