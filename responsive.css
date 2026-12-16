@@ -212,3 +212,88 @@
   .officer-page .stats { grid-template-columns:minmax(0,1fr); }
   .officer-page .stat strong { font-size:1.55rem; }
 }
+
+/* Centered mobile text — Beta Epsilon.
+   Only phone-width layouts change; desktop and tablet rules remain intact. */
+@media (max-width: 767px) {
+  /* Public website and recruitment: center the complete content column. */
+  .hero, .section, .principle-strip, .footer-grid, .footer-bottom {
+    text-align: center;
+  }
+  .hero .eyebrow { justify-content: center; }
+  .hero .eyebrow::before { display: none; }
+  .hero .lead, .section-heading, .mission, .principle-description {
+    margin-inline: auto;
+  }
+  .hero-grid > div { min-width: 0; }
+  .photo-hero .hero-grid { justify-content: center; }
+  .photo-hero .hero-grid > div { width: 100%; }
+  .actions, .band { justify-content: center; }
+  .actions .button, .text-link { justify-content: center; text-align: center; }
+  .principle-strip .wrap { justify-content: center; }
+  .mission-section .mission {
+    border-left: 0;
+    border-top: 2px solid #c7a9df;
+    padding-left: 0;
+    padding-top: 20px;
+  }
+  .home-principle, .principle-row {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .home-principle .number { grid-row: auto; }
+  .home-principle p, .principle-row .principle-description { grid-column: 1; }
+  .recruit .tile { align-items: center; }
+  .recruit .location-link { justify-content: center; }
+  .recruit .info-card ul, .recruit .info-card ol { text-align: left; }
+  #employers { justify-content: center; }
+  .footer-brand { flex-direction: column; align-items: center; }
+  .footer-column { align-items: center; }
+  .footer-bottom { justify-content: center; }
+  .footer-bottom span { flex-basis: 100%; }
+
+  /* Alumni registration, sign-in and portal. */
+  .alumni-banner {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .alumni-banner > div { width: 100%; }
+  .alumni-banner p:not(.eyebrow) { margin-inline: auto; }
+  .alumni-banner img { margin: 0; }
+  .account-aside { text-align: center; margin-inline: auto; }
+  .alumni-panel, .form-notice { text-align: center; }
+  .alumni-panel form { margin-inline: auto; }
+  .member-top, .member-identity {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  /* Keep forms, checkboxes and detailed records aligned for readability. */
+  .alumni-panel label, .alumni-panel input, .alumni-panel textarea,
+  .alumni-panel select, .alumni-panel fieldset,
+  .alumni-panel .record, .alumni-panel .records, .alumni-panel .family-tree {
+    text-align: left;
+  }
+
+  /* Officer dashboard and family tree: center headings and introductions,
+     but preserve their working controls and data layouts. */
+  .officer-page .login-intro { align-items: center; text-align: center; }
+  .officer-page .workspace-heading {
+    text-align: center;
+    justify-content: center;
+  }
+  .officer-page .workspace-heading > div { flex-basis: 100%; }
+  .officer-page .stat,
+  .officer-page .content-card > h2,
+  .family-intro, .family-login,
+  .family-details > h2, .family-details > p {
+    text-align: center;
+  }
+  .family-intro { justify-content: center; }
+  .family-intro > div { flex-basis: 100%; }
+  .family-intro p:last-child { margin-inline: auto; }
+  .family-login { margin-inline: auto; }
+}
