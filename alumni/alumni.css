@@ -53,62 +53,14 @@
 #photoFile{max-width:100%}
 .payment-action{display:inline-flex;margin-top:10px}
 @media(max-width:480px){.member-identity{gap:12px}.photo-circle{width:60px;height:60px;font-size:1.25rem}}
-.donation-payment {
-    margin-top: 25px;
-    padding-top: 20px;
-    border-top: 1px solid #ddd;
-}
-
-.payment-options {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 15px;
-    margin: 20px 0;
-}
-
-.payment-button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 20px 12px;
-    border-radius: 8px;
-    color: white;
-    text-decoration: none;
-    transition: transform 0.2s, opacity 0.2s;
-}
-
-.payment-button:hover {
-    transform: translateY(-3px);
-    opacity: 0.9;
-    color: white;
-}
-
-.payment-button strong {
-    font-size: 22px;
-}
-
-.payment-button span {
-    font-size: 13px;
-    margin-top: 5px;
-}
-
-.cashapp {
-    background: #008c45;
-}
-
-.venmo {
-    background: #0074cc;
-}
-
-.payment-notice {
-    font-size: 13px;
-    color: #666;
-    line-height: 1.6;
-}
-
-@media (max-width: 600px) {
-    .payment-options {
-        grid-template-columns: 1fr;
+/* Chapter donation payment options */
+.donation-payment{margin-top:25px;padding-top:20px;border-top:1px solid #ddd}
+.payment-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:20px 0}
+.payment-button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 12px;border-radius:8px;color:#fff;text-decoration:none;overflow-wrap:anywhere;text-align:center;transition:transform .2s,opacity .2s}
+.payment-button:hover,.payment-button:focus-visible{transform:translateY(-2px);opacity:.9;color:#fff}
+.payment-button strong{font-size:22px}.payment-button span{font-size:13px;margin-top:5px}
+.payment-button.cashapp{background:#008c45}.payment-button.venmo{background:#0074cc}
+.payment-notice{font-size:13px;line-height:1.6}
+@media(max-width:600px){.payment-options{grid-template-columns:1fr}}
     }
 }
