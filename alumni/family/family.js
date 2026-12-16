@@ -107,12 +107,20 @@
   $('count').textContent=tree.nodes.length+' brothers · '+tree.edges.length+' connections';
   applyScale(scale);
  }
- function applyScale(next,anchor){
-  const vp=$('viewport'),ext=$('extent');next=Math.max(0.12,Math.min(2.5,next));const cx=anchor?.x??(vp.scrollLeft+vp.clientWidth/2)/scale,cy=anchor?.y??(vp.scrollTop+vp.clientHeight/2)/scale;
-  scale=next;$('diagram').style.transform='scale('+scale+')';ext.style.width=Math.ceil(w*scale)+'px';ext.style.height=Math.ceil(h*scale)+'px';$('zoom-label').textContent=Math.round(scale*100)+'%';
-  vp.scrollLeft=cx*scale-vp.clientWidth/2;vp.scrollTop=cy*scale-vp.clientHeight/2;
+ const clampScale=n=>Math.max(.04,Math.min(4,n));
+ function applyScale(next,anchor,screen){
+  const vp=$('viewport'),ext=$('extent'),diagram=$('diagram');
+  const sx=screen?.x??vp.clientWidth/2,sy=screen?.y??vp.clientHeight/2;
+  const cx=anchor?.x??(vp.scrollLeft+sx-diagram.offsetLeft)/scale,cy=anchor?.y??(vp.scrollTop+sy-diagram.offsetTop)/scale;
+  scale=clampScale(next);
+  // Extra space permits centering even the outermost brothers.
+  const padX=vp.clientWidth/2,padY=vp.clientHeight/2;
+  diagram.style.left=padX+'px';diagram.style.top=padY+'px';diagram.style.transform='scale('+scale+')';
+  ext.style.width=Math.ceil(w*scale+2*padX)+'px';ext.style.height=Math.ceil(h*scale+2*padY)+'px';
+  $('zoom-label').textContent=Math.round(scale*100)+'%';
+  vp.scrollLeft=cx*scale+padX-sx;vp.scrollTop=cy*scale+padY-sy;
  }
- function fit(){if(!tree)return;const vp=$('viewport');applyScale(Math.min(1.2,(vp.clientWidth-14)/w,(vp.clientHeight-14)/h),{x:w/2,y:h/2});vp.scrollLeft=0;vp.scrollTop=0;}
+ function fit(){if(!tree)return;const vp=$('viewport');applyScale(Math.min(1.2,(vp.clientWidth-30)/w,(vp.clientHeight-30)/h),{x:w/2,y:h/2});}
  function select(id,center){
   if(!byId(id))return;selected=id;$('search').value='';$('results').hidden=true;renderGraph();renderDetails();
   if(center){applyScale(Math.max(scale,.85),coords.get(id));}
@@ -187,7 +195,19 @@
  $('clear').onclick=()=>{if(!tree)return;selected=null;$('search').value='';$('results').hidden=true;renderGraph();renderDetails();fit();};
  $('add').onclick=()=>edit();$('import').onclick=()=>$('file').click();$('file').onchange=()=>importDraft($('file').files[0]);$('refresh').onclick=()=>refresh();
  $('edit-search').oninput=drawChoices;$('edit-big').onchange=()=>{bigChoice=$('edit-big').value;$('edit-reviewed').checked=false;$('edit-reviewed').disabled=!bigChoice;};$('edit-form').onsubmit=save;$('close').onclick=()=>{if(!saving)$('editor').close();};$('editor').addEventListener('cancel',e=>{if(saving)e.preventDefault();});
- const vp=$('viewport');vp.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button'))return;drag={x:e.clientX,y:e.clientY,sx:vp.scrollLeft,sy:vp.scrollTop};vp.setPointerCapture(e.pointerId);});vp.addEventListener('pointermove',e=>{if(drag){vp.scrollLeft=drag.sx-(e.clientX-drag.x);vp.scrollTop=drag.sy-(e.clientY-drag.y);}});for(const evt of ['pointerup','pointercancel','lostpointercapture'])vp.addEventListener(evt,()=>drag=null);
+ const vp=$('viewport'), pointers=new Map();let gesture=null, suppressClick=false;
+ const local=(x,y)=>{const r=vp.getBoundingClientRect();return {x:x-r.left-vp.clientLeft,y:y-r.top-vp.clientTop};};
+ const world=p=>({x:(vp.scrollLeft+p.x-$('diagram').offsetLeft)/scale,y:(vp.scrollTop+p.y-$('diagram').offsetTop)/scale});
+ vp.addEventListener('wheel',e=>{if(!tree)return;e.preventDefault();const p=local(e.clientX,e.clientY),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?vp.clientHeight:1);applyScale(scale*Math.exp(-Math.max(-180,Math.min(180,delta))*.003),world(p),p);},{passive:false});
+ function startGesture(){const ps=[...pointers.values()];if(ps.length>=2){const [a,b]=ps,m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};gesture={pinch:true,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),scale,anchor:world(m)};suppressClick=true;}else if(ps.length){const p=ps[0];gesture={p,sx:vp.scrollLeft,sy:vp.scrollTop};}else gesture=null;}
+ vp.addEventListener('pointerdown',e=>{if(!tree||e.button!==0)return;if(!pointers.size)suppressClick=false;pointers.set(e.pointerId,local(e.clientX,e.clientY));startGesture();});
+ vp.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId)||!gesture)return;const p=local(e.clientX,e.clientY);pointers.set(e.pointerId,p);if(gesture.pinch&&pointers.size>=2){const [a,b]=[...pointers.values()],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};applyScale(gesture.scale*Math.hypot(a.x-b.x,a.y-b.y)/gesture.d,gesture.anchor,m);}else if(!gesture.pinch){const dx=p.x-gesture.p.x,dy=p.y-gesture.p.y;if(Math.hypot(dx,dy)>5||suppressClick){suppressClick=true;vp.scrollLeft=gesture.sx-dx;vp.scrollTop=gesture.sy-dy;}}if(suppressClick){try{vp.setPointerCapture(e.pointerId);}catch{}e.preventDefault();}});
+ for(const evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,e=>{if(pointers.delete(e.pointerId))startGesture();});
+ vp.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);
+ vp.addEventListener('keydown',e=>{if(!tree||e.target!==vp)return;if(['+','=','-','0'].includes(e.key)){e.preventDefault();if(e.key==='0')fit();else applyScale(scale*(e.key==='-'?1/1.2:1.2));}});
+ $('reset-view').onclick=()=>{if(tree)applyScale(1,{x:w/2,y:h/2});};
+ const workspace=$('workspace');$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(workspace.requestFullscreen)await workspace.requestFullscreen();else throw Error();}catch{workspace.classList.toggle('expanded');$('fullscreen').textContent=workspace.classList.contains('expanded')?'Exit full screen':'Full screen';requestAnimationFrame(fit);}};
+ document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Exit full screen':'Full screen';requestAnimationFrame(fit);});
  // Re-check officer/approved status on returning to the tab and regularly;
  // do not cache member names, imported files or relationship data on disk.
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});window.addEventListener('pageshow',e=>{if(e.persisted){clearData('Checking your access…');refresh(true);}});setInterval(()=>{if(tree)refresh();},45000);
