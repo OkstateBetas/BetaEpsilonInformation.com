@@ -1,0 +1,338 @@
+/* Beta Epsilon — responsive enhancements.
+   Loaded last. Touch-first narrow devices get mobile controls; mouse/trackpad computers keep desktop controls. */
+.mobile-disclosure { display: none; }
+.mobile-disclosure:focus-visible { outline: 3px solid #a66ddd; outline-offset: 3px; }
+.mobile-disclosure-icon { font: 1.15rem/1 Arial, sans-serif; }
+@media (max-width: 1000px) and (hover: none) and (pointer: coarse) {
+  .header .header-inner { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .header .brand { min-width: 0; flex: 1; }
+  .header .brand > span:last-child { min-width: 0; }
+  .header .brand strong, .header .brand small { overflow-wrap: break-word; }
+  .header .brand-logo-frame { width: 66px; height: 66px; flex-basis: 66px; padding: 7px; }
+  .header .header-inner > nav { flex: 0 0 100%; width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .header .header-inner > nav a { min-height: 44px; display: flex; align-items: center; padding: 10px 12px; border-radius: 4px; font-size: .9rem; }
+  .header .header-inner > nav a[aria-current] { background: #f0e8f7; color: var(--purple); }
+  .header .header-inner > nav a[aria-current]::after { display: none; }
+  .header .header-inner > nav a:last-child { background: var(--purple); color: white; }
+  .header .mobile-disclosure { display: inline-flex; flex-shrink: 0; }
+  .header .responsive-collapse[data-collapsed="true"] { display: none; }
+  .mobile-disclosure { align-items: center; justify-content: center; gap: 7px; min-height: 44px; border: 1px solid #d4c5e0; border-radius: 5px; color: var(--purple); background: #fff; font: 700 .84rem/1.2 var(--sans); padding: 10px 12px; cursor: pointer; }
+  .three { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hero-grid > *, .mission-section > *, .connect-section > *, .footer-grid > * { min-width: 0; }
+  .account-layout { gap: 25px; }
+  .officer-page #dashboard { grid-template-columns: 205px minmax(0,1fr); }
+  .officer-page .stat strong { font-size: clamp(1.3rem, 2.7vw, 1.8rem); font-variant-numeric: tabular-nums; }
+}
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+  .wrap { width: calc(100% - 36px); }
+  .header .header-inner { min-height: 0; padding-block: 10px; }
+  .header .brand strong { font-size: 1.02rem; }
+  .header .brand small { font-size: .69rem; }
+  .header .brand { gap: 9px; }
+  .header .brand-logo-frame { width: 56px; height: 56px; flex-basis: 56px; }
+  .header .header-inner > nav { grid-template-columns: 1fr; }
+  .hero-grid { grid-template-columns: minmax(0,1fr); padding-block: 38px 28px; gap: 28px; }
+  .hero-home .hero-grid,.hero-inner .hero-grid { min-height: 0; }
+  .hero-inner .hero-grid { padding-block: 36px 28px; }
+  h1, .hero-inner h1 { font-size: clamp(2.1rem, 8vw, 3.4rem); overflow-wrap: anywhere; }
+  h2 { font-size: clamp(1.75rem, 6.5vw, 2.65rem); overflow-wrap: anywhere; }
+  .hero .lead { margin-top: 16px; font-size: 1rem; }
+  .hero .actions { margin-top: 23px; }
+  .button { min-height: 48px; }
+  .hero .emblem-art { max-width: 235px; }
+  .hero-inner .emblem-art { max-width: 185px; }
+  .photo-hero .hero-grid { min-height: 420px; padding-block: 160px 30px; align-items: flex-end; }
+  .photo-hero .hero-grid > div { max-width: 100%; }
+  .photo-about { background-image: linear-gradient(0deg,#170e23f5,#21132fd6 43%,#21132f16 100%),url('images/active-house.jpg'); }
+  .photo-alumni { background-image: linear-gradient(0deg,#170e23f5,#21132fd6 43%,#21132f16 100%),url('images/alumni-group.jpg'); }
+  .photo-principles { background-image: linear-gradient(0deg,#170e23f5,#21132fd6 43%,#21132f16 100%),url('images/principles-group.jpg'); }
+  .photo-hero { background-position: 60% center; }
+  .section { padding-block: 35px; }
+  .mission-section,.connect-section { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .mission { font-size: 1.02rem; }
+  .two,.three,.four,.home-principles { grid-template-columns: minmax(0,1fr); }
+  .principle-row { grid-template-columns: 48px minmax(0,1fr); padding: 22px 12px; gap: 12px; }
+  .principle-row .principle-description { grid-column: 2; font-size: .98rem; }
+  .home-principle { grid-template-columns: 40px minmax(0,1fr); padding: 19px; gap: 7px 13px; }
+  .tile { padding: 20px; }
+  .roster-card { padding: 0 0 20px; }
+  .band { padding: 20px; }
+  .footer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+  .footer-brand { grid-column: 1/-1; }
+  .footer-column a, .footer-bottom a { display: inline-flex; align-items: center; min-height: 36px; overflow-wrap: anywhere; }
+  .text-link { min-height: 40px; max-width: 100%; }
+  /* Recruitment */
+  .recruit .chapterseal, .chapterseal { width: 118px; max-width: 100%; }
+  .recruit .weeks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-bottom: 22px; }
+  .recruit .weeks a { display: flex; align-items: center; justify-content:center; padding: 9px 4px; min-height: 44px; text-decoration: none; border: 1px solid #d4c5e0; border-radius: 5px; background: white; }
+  .recruit .event-item { background: white; padding: 17px; border: 1px solid var(--line); border-radius: 6px; }
+  .recruit .event-item h4 { font-size: 1.45rem; line-height: 1.2; }
+  .recruit .week-title { font-size: 2.15rem; }
+  .recruit .location-link { min-height: 44px; }
+  .recruit .info-card ul { padding-left: 0; }
+  .map-menu-overlay { padding: 12px 12px max(12px,env(safe-area-inset-bottom)); align-items: flex-end; }
+  .map-menu { max-height: calc(100dvh - 32px); overflow-y: auto; }
+  .map-menu-header { padding: 16px; }
+  .map-menu-header > div:last-child { min-width:0; overflow-wrap:anywhere; }
+  .map-menu-option { min-height: 48px; padding: 14px 16px; }
+  /* Registration and member portal */
+  .alumni-banner { padding-block: 29px; min-height: 0; align-items: center; gap: 15px; }
+  .alumni-banner > div { min-width: 0; }
+  .alumni-banner h1 { font-size: clamp(2rem, 7.8vw, 3.1rem); }
+  .alumni-banner img { width: 62px; }
+  .alumni-banner p:not(.eyebrow) { margin-top: 10px; }
+  .alumni-content { padding-block: 25px 44px; }
+  .account-layout,.form-grid { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .account-aside { padding: 0 0 20px; }
+  .account-aside h2 { margin-bottom: 12px; }
+  .alumni-panel { min-width: 0; padding: 18px; }
+  .alumni-panel fieldset { min-width: 0; padding: 10px 12px; margin-inline: 0; }
+  .alumni-panel legend { max-width: 100%; overflow-wrap: anywhere; }
+  .alumni-panel label:not(.check) { margin-block: 12px; min-width: 0; }
+  .alumni-panel input:not([type=checkbox]):not([type=radio]), .alumni-panel select, .alumni-panel textarea,
+  .officer-page .edit-form input:not([type=checkbox]), .officer-page .edit-form select, .officer-page .edit-form textarea,
+  .officer-page .search, .officer-page .status-select, .officer-page .filter select,
+  .family-main input:not([type=checkbox]), .family-main select, .family-page #editor input:not([type=checkbox]), .family-page #editor select { font-size: 16px; min-height: 44px; max-width: 100%; }
+  .check input, .family-check input { width: 19px; height: 19px; }
+  .alumni-button, .link-button { min-height: 44px; white-space: normal; text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+  .member-top { align-items: flex-start; flex-wrap: wrap; }
+  .member-identity > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .portal-nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; padding-block: 0 18px; }
+  .portal-nav a, .portal-nav a:last-child { display: flex; align-items: center; justify-content: center; min-height: 44px; text-align: center; padding: 6px; background: #f0e8f7; color: var(--purple); border: 1px solid #e0d4ea; border-radius: 4px; font-size: .83rem; overflow-wrap: anywhere; }
+  .portal-nav a:hover, .portal-nav a:last-child:hover { background: #e6d8f3; color: var(--purple); }
+  .portal-section { scroll-margin-top: 12px; }
+  .records { grid-template-columns: minmax(0,1fr); }
+  .record { padding: 15px; }
+  .page-alumni #status.form-notice { position: static; }
+  /* Officer dashboard */
+  .officer-page #dashboard { display: block; }
+  .officer-page .header-wrap { padding: 10px 16px; min-height: 0; gap: 12px; }
+  .officer-brand { min-width: 0; gap: 9px; }
+  .officer-brand img { flex-shrink: 0; width: 48px; height: 48px; }
+  .officer-brand small { font-size: .68rem; }
+  .portal-link { min-height: 44px; display: flex; align-items: center; text-align: right; flex-shrink: 0; max-width: 85px; }
+  .login-shell { grid-template-columns: minmax(0,1fr); margin: 20px 16px; }
+  .login-intro,.login-form.alumni-panel { padding: 24px; }
+  .login-intro h1 { font-size: 2.65rem; }
+  .officer-page .side { padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--officer-line); gap: 8px; }
+  .officer-page .side-label { padding-left: 0; }
+  .officer-page .side .mobile-disclosure { display: flex; justify-content: space-between; width: 100%; }
+  .officer-page #side-nav { display: grid; grid-template-columns: minmax(0,1fr); overflow: visible; gap: 4px; padding: 2px 0; }
+  .officer-page #side-nav.responsive-collapse[data-collapsed="true"] { display:none; }
+  .officer-page #side-nav button { min-height: 44px; white-space: normal; padding: 10px 12px; }
+  .officer-page .side-account { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding: 8px 0 0; }
+  .officer-page .side-account span { display:none; }
+  .officer-page .side-account strong { flex: 1; min-width: 0; }
+  .officer-page .side-account button { min-height: 44px; }
+  .officer-page .workspace { padding: 22px 16px 35px; }
+  .officer-page .workspace-heading { flex-wrap: wrap; align-items:flex-start; gap: 12px; margin-bottom: 20px; }
+  .workspace-heading > div { min-width: 0; }
+  .officer-page .workspace-heading h1 { font-size: clamp(2rem,7.5vw,3rem); }
+  .officer-page .stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .officer-page .stat { padding: 12px; }
+  .officer-page .stat strong { font-size: clamp(1.12rem,4.3vw,1.8rem); line-height: 1.25; overflow-wrap: normal; }
+  .officer-page .stat span { font-size: .76rem; }
+  .officer-page .content-card { padding: 16px; }
+  .officer-page .record-grid,.officer-page .overview-columns { grid-template-columns: minmax(0,1fr); }
+  .officer-page .record-head { flex-wrap: wrap; }
+  .officer-page .toolbar, .officer-page .toolbar .filter { align-items: stretch; }
+  .officer-page .toolbar .filter { width: 100%; }
+  .officer-page .search, .officer-page .filter select { width: 100%; }
+  .officer-page .outline,.officer-page .action,.officer-page .danger { min-height: 44px; display: inline-flex; align-items:center; justify-content:center; white-space: normal; max-width: 100%; }
+  /* Reflow data tables into labelled record cards; no data or actions are removed. */
+  .officer-page .table-wrap { border: 0; overflow: visible; }
+  .officer-page .data-table { display: block; min-width: 0; width: 100%; background: transparent; }
+  .officer-page .data-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow:hidden; clip-path: inset(50%); white-space:nowrap; }
+  .officer-page .data-table tbody { display: grid; gap: 13px; }
+  .officer-page .data-table tbody tr { display: grid; min-width:0; background:white; border:1px solid var(--officer-line); border-radius: 7px; padding: 3px 15px; }
+  .officer-page .data-table td { display:block; min-width:0; max-width:none; padding: 12px 0; border-bottom:1px solid #eee8f1; font-size: .89rem; }
+  .officer-page .data-table td::before { content: attr(data-label); display:block; color:#6e6376; font-size:.72rem; font-weight:700; margin-bottom:5px; }
+  .officer-page .data-table tr:last-child td { border-bottom:1px solid #eee8f1; }
+  .officer-page .data-table tr td:last-child { border-bottom:0; }
+  .officer-page .data-table td .status-select { width:100%; }
+  .officer-page .tag { white-space: normal; }
+  .officer-page .recognition-controls { min-width: 0; }
+  .officer-page #editor,.officer-page #member-photo-dialog { padding:18px; max-height: 88dvh; }
+  .officer-page .editor-heading h2 { min-width: 0; font-size:1.65rem; overflow-wrap:anywhere; }
+  /* Family tree: keep the existing pinch/pan implementation and fixed node dimensions. */
+  .family-page .family-header { gap: 10px; }
+  .family-page .family-brand { min-width: 0; gap: 8px; }
+  .family-page .family-brand img { flex-shrink: 0; }
+  .family-page .family-header > a:last-child { max-width: 108px; text-align:right; min-height:44px; display:flex; align-items:center; }
+  .family-main { padding: 14px; }
+  .family-intro { flex-wrap: wrap; padding: 22px 18px; margin-bottom: 14px; border-radius: 12px; }
+  .family-intro h1 { font-size: clamp(2.2rem,8vw,3.3rem); }
+  .family-toolbar { padding: 12px; gap: 10px; }
+  .family-search { min-width:0; flex-basis:100%; }
+  .family-tools { width:100%; gap:6px; }
+  .family-primary,.family-secondary { min-height:44px; max-width:100%; }
+  .family-main .mobile-disclosure { display:flex; width:100%; justify-content:space-between; margin-bottom: 10px; }
+  .family-main .family-filters.responsive-collapse[data-collapsed="true"] { display:none; }
+  .family-filters { padding:12px; gap:10px; }
+  .family-filters label { min-width: 0; flex: 1 1 120px; }
+  .family-filters select { min-width:0; }
+  .family-layout { grid-template-columns:minmax(0,1fr); }
+  .family-canvas-head,.family-canvas-foot { flex-wrap:wrap; line-height:1.45; }
+  #viewport { height: 55vh; height: 55dvh; min-height: 300px; }
+  .family-details { padding: 18px; }
+  .family-details .relation { min-height:44px; }
+  .family-page #editor { padding:18px; max-height:88dvh; }
+  .family-page .dialog-head h2 { font-size:1.65rem; overflow-wrap:anywhere; }
+  .family-page #editor .family-position-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .family-page #editor label { min-width:0; }
+  #workspace:fullscreen,#workspace.expanded { padding:9px; }
+  #workspace:fullscreen #viewport,#workspace.expanded #viewport { height:60dvh; min-height:240px; }
+  #workspace:fullscreen .family-details,#workspace.expanded .family-details { max-height:none; }
+}
+@media (max-width: 380px) and (hover: none) and (pointer: coarse) {
+  .wrap { width:calc(100% - 28px); }
+  .header .brand-logo-frame { width:48px; height:48px; flex-basis:48px; padding:5px; }
+  .header .brand strong { font-size:.9rem; letter-spacing:.04em; }
+  .header .brand small { font-size:.65rem; }
+  .header .mobile-disclosure { padding:9px 8px; gap:5px; }
+  .hero .actions { flex-direction:column; align-items:stretch; }
+  .alumni-banner img { width:48px; }
+  .alumni-panel { padding:15px; }
+  .portal-nav { grid-template-columns:minmax(0,1fr); }
+  .officer-page .stat strong { font-size: 1.08rem; }
+}
+
+/* Intermediate tablet/laptop widths: prevent crowded forms and summary figures. */
+@media (min-width:768px) and (max-width:1100px) {
+  .officer-page .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .officer-page .stat strong { font-size:clamp(1.6rem,2.8vw,2rem); }
+  .account-layout .form-grid { grid-template-columns:minmax(0,1fr); }
+  .account-layout .alumni-panel { min-width:0; }
+}
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+  .officer-page .stat strong { font-size:clamp(1rem,3.95vw,1.75rem); overflow-wrap:anywhere; }
+  .alumni-panel input[type=file] { width:100%; }
+}
+@media (max-width: 350px) and (hover: none) and (pointer: coarse) {
+  .officer-page .stats { grid-template-columns:minmax(0,1fr); }
+  .officer-page .stat strong { font-size:1.55rem; }
+}
+
+/* Centered mobile text — Beta Epsilon.
+   Only touch-first phone-width layouts change; desktop rules remain intact. */
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+  /* Public website and recruitment: center the complete content column. */
+  .hero, .section, .principle-strip, .footer-grid, .footer-bottom {
+    text-align: center;
+  }
+  .hero .eyebrow { justify-content: center; }
+  .hero .eyebrow::before { display: none; }
+  .hero .lead, .section-heading, .mission, .principle-description {
+    margin-inline: auto;
+  }
+  .hero-grid > div { min-width: 0; }
+  .photo-hero .hero-grid { justify-content: center; }
+  .photo-hero .hero-grid > div { width: 100%; }
+  .actions, .band { justify-content: center; }
+  .actions .button, .text-link { justify-content: center; text-align: center; }
+  .principle-strip .wrap { justify-content: center; }
+  .mission-section .mission {
+    border-left: 0;
+    border-top: 2px solid #c7a9df;
+    padding-left: 0;
+    padding-top: 20px;
+  }
+  .home-principle, .principle-row {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+  .home-principle .number { grid-row: auto; }
+  .home-principle p, .principle-row .principle-description { grid-column: 1; }
+  .recruit .tile { align-items: center; }
+  .recruit .location-link { justify-content: center; }
+  .recruit .info-card ul, .recruit .info-card ol { text-align: left; }
+  #employers { justify-content: center; }
+  .footer-brand { flex-direction: column; align-items: center; }
+  .footer-column { align-items: center; }
+  .footer-bottom { justify-content: center; }
+  .footer-bottom span { flex-basis: 100%; }
+
+  /* Alumni registration, sign-in and portal. */
+  .alumni-banner {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .alumni-banner > div { width: 100%; }
+  .alumni-banner p:not(.eyebrow) { margin-inline: auto; }
+  .alumni-banner img { margin: 0; }
+  .account-aside { text-align: center; margin-inline: auto; }
+  .alumni-panel, .form-notice { text-align: center; }
+  .alumni-panel form { margin-inline: auto; }
+  .member-top, .member-identity {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  /* Keep forms, checkboxes and detailed records aligned for readability. */
+  .alumni-panel label, .alumni-panel input, .alumni-panel textarea,
+  .alumni-panel select, .alumni-panel fieldset,
+  .alumni-panel .record, .alumni-panel .records, .alumni-panel .family-tree {
+    text-align: left;
+  }
+
+  /* Officer dashboard and family tree: center headings and introductions,
+     but preserve their working controls and data layouts. */
+  .officer-page .login-intro { align-items: center; text-align: center; }
+  .officer-page .workspace-heading {
+    text-align: center;
+    justify-content: center;
+  }
+  .officer-page .workspace-heading > div { flex-basis: 100%; }
+  .officer-page .stat,
+  .officer-page .content-card > h2,
+  .family-intro, .family-login,
+  .family-details > h2, .family-details > p {
+    text-align: center;
+  }
+  .family-intro { justify-content: center; }
+  .family-intro > div { flex-basis: 100%; }
+  .family-intro p:last-child { margin-inline: auto; }
+  .family-login { margin-inline: auto; }
+}
+
+/* Compact desktop windows keep the original navigation and data tables.
+   They may still wrap/resize so that desktop zoom and window resizing remain usable. */
+@media (max-width: 1000px) {
+  .hero-grid > *, .mission-section > *, .connect-section > *, .footer-grid > * { min-width: 0; }
+  .account-layout > *, .alumni-panel { min-width: 0; }
+}
+@media (max-width: 1000px) and (hover: hover) and (pointer: fine) {
+  .header .header-inner > nav { display: flex; flex-wrap: wrap; }
+}
+@media (min-width: 560px) and (max-width: 767px) and (hover: hover) and (pointer: fine) {
+  .officer-page #dashboard { display: grid; grid-template-columns: 160px minmax(0,1fr); }
+  .officer-page .side { border-right: 1px solid var(--officer-line); border-bottom: 0; }
+  .officer-page #side-nav { display: grid; overflow: visible; }
+  .officer-page #side-nav button { white-space: normal; }
+  .officer-page .side-account { display: grid; }
+  .officer-page .workspace-heading { flex-wrap: wrap; }
+}
+/* Very narrow desktop windows need compact spacing, not phone-only menus. */
+@media (max-width: 559px) and (hover: hover) and (pointer: fine) {
+  .officer-page #side-nav { display: flex; flex-wrap: wrap; overflow: visible; }
+  .officer-page #side-nav button { white-space: normal; }
+  .officer-page .workspace-heading { flex-wrap: wrap; }
+}
+
+/* Accessibility — preserves existing colors and default layout. */
+html[data-be-text-size="115"] { font-size:115%; }
+html[data-be-text-size="130"] { font-size:130%; }
+.be-accessibility { box-sizing:border-box; width:min(92%, 1100px); margin: .75rem auto; color:#45216e; text-align:left; font-family:Arial,sans-serif; }
+.be-accessibility summary { cursor:pointer; min-height:44px; padding:.65rem .8rem; box-sizing:border-box; font-weight:700; overflow-wrap:anywhere; }
+.be-accessibility-content { background:#fff; border:1px solid #d4c5e0; border-radius:6px; padding:1rem; display:grid; gap:.65rem; line-height:1.6; }
+.be-accessibility-content select,.be-reset-size,.be-password-toggle { min-height:44px; max-width:100%; font:inherit; color:#45216e; background:#fff; border:1px solid #7950a1; border-radius:5px; padding:.45rem .7rem; cursor:pointer; }
+.be-password-toggle { display:block; margin:.25rem 0 .8rem; font-size:.85rem; }
+.be-accessibility a { color:#45216e; text-decoration:underline; }
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible { outline:3px solid #7950a1; outline-offset:3px; box-shadow:0 0 0 2px white; }
+.be-skip { position:absolute; left:1rem; top:0; transform:translateY(-150%); z-index:9999; background:white; color:#45216e; padding:1rem; }
+.be-skip:focus { transform:none; }
+@media (pointer:coarse) { .be-accessibility-content a { display:inline-block; padding-block:.45rem; } :where(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size:max(1rem,16px); } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
