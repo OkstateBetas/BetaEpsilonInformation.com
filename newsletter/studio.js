@@ -5,7 +5,7 @@ function action(form,fn){form.addEventListener('submit',async e=>{e.preventDefau
 function item(root,title,desc,label,fn){const a=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),b=document.createElement('button');h.textContent=title;p.textContent=desc;b.type="button";b.textContent=label;b.onclick=async()=>{if(busy)return;busy=true;b.disabled=true;try{await fn();}catch(e){msg(e.message);p.textContent=desc+" — "+e.message;}finally{busy=false;b.disabled=false;}};a.append(h,p,b);root.append(a);}
 async function drafts(){const rows=await rpc('newsletter_list_drafts');$('drafts').replaceChildren();for(const d of rows||[])item($('drafts'),d.title,d.status,'Open',()=>openDraft(d.id));if(!rows?.length)$('drafts').textContent='No newsletters yet.';}
 async function openDraft(id){
- resetDelivery(null);resetMedia(null);
+ resetDelivery(null);
  const result=await rpc('newsletter_get_draft',{p_id:id});
  const raw=result?.draft??result?.newsletter??result?.issue??result;
  const d=Array.isArray(raw)?raw[0]:raw;
@@ -16,7 +16,7 @@ async function openDraft(id){
  const f=$('edit');f.elements.title.value=d.title||'';f.elements.subject.value=d.email_subject||'';f.elements.intro.value=d.introduction||'';f.elements.date.value=d.issue_date||'';
  f.hidden=false;for(const field of f.querySelectorAll('input,textarea,button'))field.disabled=editable!==true;
  $('detailMessage').textContent=editable===true?'':'This newsletter is read-only.';
- renderSections(result);await refreshFiles();await loadReview(d);resetDelivery(d);resetMedia(d);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
+ renderSections(result);await refreshFiles();await loadReview(d);resetDelivery(d);if(officer&&d.status==='approved'&&!d.sent_at)await prepareApproved(d.id);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
 }
 async function editors(){const rows=await rpc('newsletter_list_editors');$('editors').replaceChildren();for(const e of rows||[])item($('editors'),e.display_name,e.email+' · '+(e.effective_access?'Active':'Inactive'),'Revoke access',async()=>{if(confirm('Revoke this editor’s access?')){await rpc('newsletter_revoke_editor',{p_user_id:e.user_id});await editors();}});}
 async function enter(){const {data:{session}}=await db.auth.getSession();if(!session)return;if(await rpc('newsletter_has_access')!==true){await db.auth.signOut();throw new Error('Your account is not authorized for Newsletter Studio.');}officer=await rpc('newsletter_is_officer')===true;$('login').hidden=true;$('studio').hidden=false;$('officer').hidden=!officer;await drafts();if(officer)await editors();}
@@ -106,7 +106,7 @@ $('submitReview').onclick=async()=>{
  if(!confirm('Submit this saved newsletter for officer review? Editing will be locked.'))return;
  busy=true;const b=$('submitReview');b.disabled=true;try{const id=selected;const ok=await rpc('newsletter_submit',{p_newsletter_id:id});if(ok!==true)throw new Error('Submission was not confirmed. Reopen the draft to check its status.');await openDraft(id);await drafts();reviewMsg('Submitted for officer review. No email sent.');}catch(e){reviewMsg(e.message);}finally{busy=false;b.disabled=false;}
 };
-action($('reviewForm'),async f=>{try{if(!officer||reviewStatus!=='submitted')throw new Error('Officer review requires a submitted newsletter.');const decision=f.get('decision'),feedback=String(f.get('feedback')||'').trim();if(!['approved','revision_requested'].includes(decision))throw new Error('Choose a decision.');if(decision==='revision_requested'&&!feedback)throw new Error('Enter feedback explaining the requested revisions.');if(!confirm(decision==='approved'?'Approve this newsletter? No email will be sent.':'Return this newsletter for revisions?'))return;const id=selected;const ok=await rpc('newsletter_review',{p_newsletter_id:id,p_decision:decision,p_feedback:feedback});if(ok!==true)throw new Error('Decision was not confirmed. Reopen the draft to check its status.');await openDraft(id);await drafts();reviewMsg(decision==='approved'?'Newsletter approved. No email sent.':'Revisions requested.');}catch(e){reviewMsg(e.message);}});
+action($('reviewForm'),async f=>{try{if(!officer||reviewStatus!=='submitted')throw new Error('Officer review requires a submitted newsletter.');const decision=f.get('decision'),feedback=String(f.get('feedback')||'').trim();if(!['approved','revision_requested'].includes(decision))throw new Error('Choose a decision.');if(decision==='revision_requested'&&!feedback)throw new Error('Enter feedback explaining the requested revisions.');if(!confirm(decision==='approved'?'Approve this entire newsletter, including all photos and documents for link-accessible distribution? Anyone with an attachment link can access it. No email will be sent.':'Return this newsletter for revisions?'))return;const id=selected;const ok=await rpc('newsletter_review',{p_newsletter_id:id,p_decision:decision,p_feedback:feedback});if(ok!==true)throw new Error('Decision was not confirmed. Reopen the draft to check its status.');await openDraft(id);await drafts();reviewMsg(decision==='approved'?'Newsletter approved. No email sent.':'Revisions requested.');}catch(e){reviewMsg(e.message);}});
 const subscriberFields={subEligible:'eligible_subscribers',subListed:'already_on_list',subNew:'new_contacts',subBlocked:'blocked_contacts',subExisting:'existing_allowed_contacts'};
 async function subscriberAction(sync){
  if(busy||!officer)return;
@@ -132,17 +132,17 @@ let deliveryReadyId=null, deliveryDraft=null;
 function resetDelivery(d){
  deliveryReadyId=null;deliveryDraft=d;
  $('deliveryPanel').hidden=!(officer&&d);
- $('deliveryCheck').disabled=!(d&&d.status==='approved'&&!d.sent_at&&d.creation_method==='builder');
+ $('deliveryCheck').disabled=!(d&&d.status==='approved'&&!d.sent_at);
  $('deliverySend').disabled=true;
  const state=$('deliveryState'); state.replaceChildren(); if(d){const label=document.createElement('span');label.textContent='Status';const pill=document.createElement('span');pill.className='status-pill'+(d.status==='approved'?' approved':'');const status=String(d.status).replaceAll('_',' ');pill.textContent=status.charAt(0).toUpperCase()+status.slice(1);state.append(label,pill);}else{state.textContent='Select a newsletter.';} $('deliveryMessage').removeAttribute('data-kind');
- $('deliveryMessage').textContent=d&&$('deliveryCheck').disabled?'An approved, unsent builder newsletter is required.':'';
+ $('deliveryMessage').textContent=d&&$('deliveryCheck').disabled?'An approved, unsent newsletter is required.':'';
 }
-async function deliveryAction(send){
- if(busy||!officer||!selected||!deliveryDraft||deliveryDraft.id!==selected||deliveryDraft.status!=='approved')return;
+async function deliveryAction(send,automatic=false){
+ if((busy&&!automatic)||!officer||!selected||!deliveryDraft||deliveryDraft.id!==selected||deliveryDraft.status!=='approved')return;
  const id=selected;
  if(send&&deliveryReadyId!==id)return;
- if(send&&!confirm('Send ONE test with authorized photos (if any) email to brodeyward@gmail.com? This does not distribute the newsletter to alumni.'))return;
- busy=true;deliveryReadyId=null;$('deliveryCheck').disabled=true;$('deliverySend').disabled=true;
+ if(send&&!confirm('Send ONE test email with all approved attachments to brodeyward@gmail.com? This does not distribute the newsletter to alumni.'))return;
+ const wasBusy=busy;busy=true;deliveryReadyId=null;$('deliveryCheck').disabled=true;$('deliverySend').disabled=true;
  $('deliveryMessage').removeAttribute('data-kind'); $('deliveryMessage').textContent=send?'Submitting test email…':'Checking delivery readiness…';
  try{
   const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
@@ -153,69 +153,48 @@ async function deliveryAction(send){
    $('deliveryMessage').textContent='Test submitted to Brevo. Campaign #'+result.campaign_id+'. Check your inbox and spam folder. Inbox delivery is not yet confirmed.';
   }else{
    if(result.mode!=='Read-only delivery check'||result.newsletter_id!==id||result.status!=='approved'||result.test_list_id!==4||result.test_recipient!=='brodeyward@gmail.com'||result.emails_sent!==0||typeof result.ready_to_send!=='boolean')throw new Error('Unexpected readiness response.');
-   if(result.ready_to_send===true&&!result.previous_delivery){deliveryReadyId=id;$('deliveryMessage').dataset.kind='success';$('deliveryMessage').textContent='✓ Ready for one test with '+String(result.authorized_photos ?? 0)+' authorized photo(s). No email sent.';}
+   if(result.ready_to_send===true&&!result.previous_delivery){deliveryReadyId=id;$('deliveryMessage').dataset.kind='success';$('deliveryMessage').textContent='✓ Ready for one test with '+String(result.authorized_photos ?? 0)+' photo(s) and '+String(result.authorized_documents ?? 0)+' document(s). No email sent.';}
    else{$('deliveryMessage').textContent='Existing test delivery: '+String(result.previous_delivery?.status||'review required')+'. Sending is blocked; review history before retrying.';}
   }
  }catch(e){$('deliveryMessage').dataset.kind='error';$('deliveryMessage').textContent=(e.message||'Delivery request failed.')+(send?' Do not retry until delivery history has been checked.':'');}
- finally{busy=false;$('deliveryCheck').disabled=false;$('deliverySend').disabled=deliveryReadyId!==selected;}
+ finally{busy=wasBusy;$('deliveryCheck').disabled=false;$('deliverySend').disabled=deliveryReadyId!==selected;}
 }
-$('deliveryCheck').onclick=()=>deliveryAction(false);
+$('deliveryCheck').onclick=()=>{if(!busy&&selected)prepareApproved(selected);};
 $('deliverySend').onclick=()=>deliveryAction(true);
 
 enter().catch(e=>msg(e.message));
 
-// Officer-only private media staging.
-let mediaDraft=null;
-function resetMedia(d){
- mediaDraft=d; $('mediaPanel').hidden=!(officer&&d);
- $('mediaCheck').disabled=!(officer&&d&&d.status==='approved');
- $('mediaState').textContent=d?'Status: '+String(d.status).replaceAll('_',' '):'';
- $('mediaEligible').textContent='—';$('mediaReleased').textContent='—';
- $('mediaPhotos').replaceChildren();$('mediaMessage').removeAttribute('data-kind');
- $('mediaMessage').textContent=d&&d.status!=='approved'?'Approve this newsletter before checking media.':'';
-}
-function mediaMessage(text,kind){$('mediaMessage').textContent=text;$('mediaMessage').dataset.kind=kind;}
 async function mediaRequest(action,id,fileId){
  const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
  const body={action,newsletter_id:id};if(fileId){body.file_id=fileId;body.confirm=true;}
  const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-media',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const r=await response.json();if(!response.ok||r.success!==true)throw new Error(r.error||'Media request failed.');return r;
 }
-function mediaClear(){ $('mediaPhotos').replaceChildren();$('mediaEligible').textContent='—';$('mediaReleased').textContent='—'; }
-async function mediaRefresh(id){
- const r=await mediaRequest('check',id);
- if(r.mode!=='Media readiness check'||r.newsletter_id!==id||r.newsletter_status!=='approved'||r.files_released!==0||r.emails_sent!==0||!Array.isArray(r.photos)||r.eligible_photos!==r.photos.length||!r.photos.every(p=>p&&typeof p.id==='string'&&['photo','cover_image'].includes(p.file_type)&&['not_authorized','pending','released','revoked','failed'].includes(p.release_status)))throw new Error('Unexpected media readiness response.');
- if(selected!==id)return;
- mediaClear();$('mediaEligible').textContent=String(r.photos.length);$('mediaReleased').textContent=String(r.photos.filter(p=>p.release_status==='released').length);
- for(const p of r.photos){
-  const card=document.createElement('article'),title=document.createElement('h3'),meta=document.createElement('p'),status=document.createElement('span'),button=document.createElement('button');
-  title.textContent=p.caption||p.file_name||'Newsletter photo';meta.textContent=(p.file_type==='cover_image'?'Cover image':'Article photo')+' · '+p.file_name;
-  status.className='media-pill'+(p.release_status==='released'?' released':'');status.textContent=p.release_status==='released'?'Authorized · private':p.release_status.replaceAll('_',' ');
-  button.type='button';const operation=p.release_status==='not_authorized'?'authorize':p.release_status==='released'?'revoke':null;
-  button.disabled=!operation;button.textContent=operation==='authorize'?'Authorize photo':operation==='revoke'?'Revoke authorization':p.release_status==='revoked'?'Authorization revoked':'Officer review required';
-  if(operation==='revoke')button.className='secondary';
-  if(operation)button.onclick=()=>mediaAction(operation,id,p);
-  card.append(title,meta,status,button);$('mediaPhotos').append(card);
- }
+async function documentRequest(action,id,fileId){
+ const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
+ const body={action,newsletter_id:id};if(fileId){body.file_id=fileId;body.confirm=true;}
+ const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-documents',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await response.json();if(!response.ok||r.success!==true)throw new Error(r.error||'Document request failed.');return r;
 }
-function mediaAvailable(id){return !busy&&officer&&selected===id&&mediaDraft?.id===id&&mediaDraft.status==='approved';}
-async function mediaAction(operation,id,p){
- if(!mediaAvailable(id))return;
- const prompt=operation==='authorize'?`Authorize ${p.file_name} for future newsletter distribution? This creates a private copy only. Confirm you have permission to use this photo.`:`Revoke authorization for ${p.file_name}? The private authorized copy will be removed; the original will remain. Reauthorization is not currently supported.`;
- if(!confirm(prompt))return;
- busy=true;$('mediaCheck').disabled=true;mediaClear();mediaMessage(operation==='authorize'?'Authorizing photo…':'Revoking authorization…','');
+
+async function prepareApproved(id){
+ if(!officer||selected!==id)return;
+ const wasBusy=busy;busy=true;deliveryReadyId=null;$('deliverySend').disabled=true;$('deliveryCheck').disabled=true;
+ $('deliveryMessage').textContent='Preparing all approved attachments…';
  try{
-  const r=await mediaRequest(operation,id,p.id);
-  if(r.file_id!==p.id||r.release_status!==(operation==='authorize'?'released':'revoked')||r.emails_sent!==0||r.files_released!==(operation==='authorize'?1:0))throw new Error('Unexpected operation response.');
-  try{await mediaRefresh(id);mediaMessage(operation==='authorize'?'Photo authorized and staged privately. No email sent.':'Authorization revoked. Original photo preserved. No email sent.','success');}
-  catch(e){mediaClear();mediaMessage('Operation confirmed, but status refresh failed. Check media readiness again.','error');}
- }catch(e){mediaClear();mediaMessage((e.message||'Operation not confirmed.')+' Check media readiness before taking further action. Do not retry an uncertain operation.','error');}
- finally{busy=false;$('mediaCheck').disabled=!mediaAvailable(id);}
+  if(previewFilesError)throw Error('Unable to verify attachment list. Reopen newsletter.');
+  for(const [request,key,types] of [[mediaRequest,'photos',['photo','cover_image']],[documentRequest,'documents',['newsletter_pdf','original_document']]]){
+   const r=await request('check',id);const rows=r[key];
+   const expected=previewFiles.filter(f=>types.includes(f.file_type));
+   if(!Array.isArray(rows)||r.newsletter_id!==id||r.newsletter_status!=='approved'||rows.length!==expected.length||!expected.every(f=>rows.some(x=>x.id===f.id)))throw Error('An attachment is not eligible for distribution. Review its format and size.');
+   for(const f of rows){
+    if(f.release_status==='released')continue;
+    if(f.release_status!=='not_authorized')throw Error('Attachment '+f.file_name+' requires technical review ('+f.release_status+').');
+    const result=await request('authorize',id,f.id);
+    if(result.release_status!=='released'||result.file_id!==f.id)throw Error('Attachment preparation not confirmed.');
+   }
+  }
+  await deliveryAction(false,true);
+ }catch(e){$('deliveryMessage').dataset.kind='error';$('deliveryMessage').textContent=e.message;}
+ finally{busy=wasBusy;$('deliveryCheck').disabled=false;}
 }
-$('mediaCheck').onclick=async()=>{
- const id=selected;if(!mediaAvailable(id))return;
- busy=true;mediaClear();$('mediaCheck').disabled=true;mediaMessage('Checking media readiness…','');
- try{await mediaRefresh(id);mediaMessage('Media check complete. No photos changed or emails sent.','success');}
- catch(e){mediaClear();mediaMessage(e.message||'Media check failed.','error');}
- finally{busy=false;$('mediaCheck').disabled=!mediaAvailable(id);}
-};
