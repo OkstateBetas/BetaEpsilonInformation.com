@@ -242,26 +242,27 @@
  }
  function paint(){frame=0;if(!tree||!gesture)return;const ps=[...pointers.values()];
   if(gesture.pinch&&ps.length>=2){const [a,b]=ps,m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};applyScale(gesture.scale*Math.hypot(a.x-b.x,a.y-b.y)/gesture.d,gesture.anchor,m);}
-  else if(ps.length&&suppressClick){const p=ps[0];vp.scrollLeft=gesture.sx-(p.x-gesture.p.x);vp.scrollTop=gesture.sy-(p.y-gesture.p.y);}
+  else if(ps.length&&suppressClick){const p=ps[0];vp.scrollLeft-=p.x-gesture.applied.x;vp.scrollTop-=p.y-gesture.applied.y;gesture.applied={...p};}
  }
  function flush(){if(frame){cancelAnimationFrame(frame);paint();}}
  function startGesture(){const ps=[...pointers.values()];velocity={x:0,y:0};last=null;
   if(ps.length>=2){const [a,b]=ps,m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};gesture={pinch:true,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),scale,anchor:world(m)};suppressClick=true;tap=null;}
-  else if(ps.length){gesture={p:ps[0],sx:vp.scrollLeft,sy:vp.scrollTop};}else gesture=null;
+  else if(ps.length){gesture={p:{...ps[0]},applied:{...ps[0]}};}else gesture=null;
  }
  vp.addEventListener('pointerdown',e=>{if(!tree||e.button!==0)return;stopMotion();flush();if(!pointers.size)suppressClick=false;pointers.set(e.pointerId,local(e.clientX,e.clientY));startGesture();if(pointers.size>=2)for(const id of pointers.keys()){try{vp.setPointerCapture(id);}catch{}}});
  vp.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId)||!gesture)return;const p=local(e.clientX,e.clientY),now=performance.now(),old=pointers.get(e.pointerId);pointers.set(e.pointerId,p);
   if(!gesture.pinch&&Math.hypot(p.x-gesture.p.x,p.y-gesture.p.y)>7)suppressClick=true;
   if(!suppressClick)return;tap=null;
   if(!gesture.pinch){const dt=Math.max(8,now-(last??now-16));velocity={x:.55*velocity.x+.45*(old.x-p.x)/dt,y:.55*velocity.y+.45*(old.y-p.y)/dt};last=now;}
-  try{vp.setPointerCapture(e.pointerId);}catch{}if(!frame)frame=requestAnimationFrame(paint);e.preventDefault();
+  if(!vp.hasPointerCapture(e.pointerId)){try{vp.setPointerCapture(e.pointerId);}catch{}}if(!frame)frame=requestAnimationFrame(paint);e.preventDefault();
  });
  function finish(e){if(!pointers.has(e.pointerId))return;flush();const pan=gesture&&!gesture.pinch&&suppressClick, v=velocity, recent=last!==null&&performance.now()-last<90; pointers.delete(e.pointerId);startGesture();
   if(!pointers.size&&e.type==='pointerup'&&pan&&recent&&e.pointerType==='touch'&&!reduced()){let vx=Math.max(-2,Math.min(2,v.x)),vy=Math.max(-2,Math.min(2,v.y)),prev=performance.now(),x=vp.scrollLeft,y=vp.scrollTop;
-   function coast(now){if(!tree||pointers.size)return;const dt=Math.min(32,now-prev);prev=now;const decay=Math.exp(-dt/125);vx*=decay;vy*=decay;x+=vx*dt;y+=vy*dt;vp.scrollLeft=x;vp.scrollTop=y;if(Math.hypot(vx,vy)>.025)glide=requestAnimationFrame(coast);else glide=0;}glide=requestAnimationFrame(coast);
+   function coast(now){if(!tree||pointers.size)return;const dt=Math.min(32,now-prev);prev=now;const decay=Math.exp(-dt/125);vx*=decay;vy*=decay;x+=vx*dt;y+=vy*dt;vp.scrollLeft=x;vp.scrollTop=y;x=vp.scrollLeft;y=vp.scrollTop;if(Math.hypot(vx,vy)>.025)glide=requestAnimationFrame(coast);else glide=0;}glide=requestAnimationFrame(coast);
   }else if(!pointers.size&&e.type==='pointerup'&&!suppressClick&&e.pointerType==='touch'){const p=local(e.clientX,e.clientY),now=performance.now();if(tap&&now-tap.time<320&&Math.hypot(p.x-tap.x,p.y-tap.y)<28){tap=null;suppressClick=true;animateZoom(Math.max(.85,scale*1.5),p);}else tap={...p,time:now};}
  }
- for(const evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,finish);
+ for(const evt of ['pointerup','pointercancel'])window.addEventListener(evt,finish);
+ vp.addEventListener('lostpointercapture',e=>{if(e.target===vp&&!vp.hasPointerCapture(e.pointerId))finish(e);});
  vp.addEventListener('click',e=>{if(suppressClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();}},true);
  vp.addEventListener('dblclick',e=>{if(!tree||e.sourceCapabilities?.firesTouchEvents)return;animateZoom(Math.max(.85,scale*1.5),local(e.clientX,e.clientY));});
  vp.addEventListener('keydown',e=>{if(!tree||e.target!==vp)return;if(['+','=','-','0'].includes(e.key)){e.preventDefault();if(e.key==='0')fit();else applyScale(scale*(e.key==='-'?1/1.2:1.2));}});

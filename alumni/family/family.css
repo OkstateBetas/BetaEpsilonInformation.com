@@ -21,3 +21,7 @@ button,input,select{font:inherit}.family-primary,.family-secondary{display:inlin
 
 /* Smooth gesture surface; page scrolling remains available outside the diagram. */
 #viewport{scroll-behavior:auto;overflow-anchor:none;overscroll-behavior:none;touch-action:none;-webkit-user-select:none}#diagram{will-change:transform}.tree-node{-webkit-tap-highlight-color:transparent}
+
+/* Keep touch panning immediate, independent of global smooth scrolling. */
+#viewport{scroll-behavior:auto!important;scroll-snap-type:none!important;overflow-anchor:none;touch-action:none;}
+#viewport .tree-node{touch-action:none;}
