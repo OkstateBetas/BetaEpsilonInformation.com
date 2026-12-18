@@ -105,6 +105,7 @@ async function reloadProfile() {
   isApproved=read(await db.rpc('is_approved_alumnus'))===true;
 }
 function clearPrivate(){
+ if(page==='portal')clearArchive();
  clearPhoto();
  resetDonationPayment();
  $('privateContent').hidden=true;$('portalLinks').hidden=true;
@@ -136,8 +137,7 @@ async function showDashboard(){
    renderTree();
    return;
  }
- const issues=read(await db.from('alumni_newsletters').select('title,summary,issue_date').eq('published',true).order('issue_date',{ascending:false}));
- list('issues',issues,'Newsletter issues will appear here after publication.',i=>card(i.title,i.issue_date+'\n'+i.summary));
+ if(isApproved)void loadArchive();else clearArchive();
  if(!isApproved){for(const id of ['eventList','familyTree','recommendList','donationList'])$(id).replaceChildren();return;}
  const [events,rsvps,family,recs,donations]=await Promise.all([
   db.from('alumni_events').select('id,title,event_type,starts_at,location,description').eq('published',true).gte('starts_at',new Date().toISOString()).order('starts_at'),
@@ -295,3 +295,12 @@ async function init(){
  }catch(e){if(page==='portal')showLogin();status(e.message||'Unable to connect. Please try again.',true)}
 }
 init();
+
+let archiveEpoch=0,archiveReadEpoch=0,archiveRows=[],archiveUrls=[];
+function clearArchiveDetail(){archiveReadEpoch++;for(const url of archiveUrls)URL.revokeObjectURL(url);archiveUrls=[];$('archiveDetail').replaceChildren();}
+function clearArchive(){archiveEpoch++;archiveRows=[];clearArchiveDetail();$('pastNewsletters').hidden=true;$('archiveRows').replaceChildren();$('archiveStatus').textContent='';}
+function archiveActive(epoch){return epoch===archiveEpoch&&!!user&&isApproved&&!demo;}
+function renderArchive(){const root=$('archiveRows');root.replaceChildren();const q=$('archiveSearch').value.trim().toLowerCase(),year=$('archiveYear').value;const rows=archiveRows.filter(r=>(!year||String(r.issue_date||'').startsWith(year))&&String(r.title||'').toLowerCase().includes(q));for(const r of rows){const c=card(r.title,r.issue_date||'');const b=el('button','Read newsletter','alumni-button');b.type='button';b.onclick=()=>openArchive(r.id);c.append(b);root.append(c);}if(!rows.length)root.textContent='No published newsletters found.';}
+async function loadArchive(){clearArchive();if(!user||!isApproved||demo)return;const epoch=archiveEpoch;$('pastNewsletters').hidden=false;$('archiveStatus').textContent='Loading archive…';try{const rows=read(await db.rpc('newsletter_archive_list'));if(!archiveActive(epoch))return;if(!Array.isArray(rows))throw Error('Unexpected archive response.');archiveRows=rows;const y=$('archiveYear'),previous=y.value;y.replaceChildren(new Option('All years',''));for(const year of [...new Set(rows.map(r=>String(r.issue_date||'').slice(0,4)).filter(v=>/^\d{4}$/.test(v)))].sort().reverse())y.add(new Option(year,year));if([...y.options].some(o=>o.value===previous))y.value=previous;renderArchive();$('archiveStatus').textContent='';}catch(e){if(archiveActive(epoch))$('archiveStatus').textContent=e.message;}}
+async function openArchive(id){clearArchiveDetail();const epoch=archiveEpoch,run=archiveReadEpoch,active=()=>archiveActive(epoch)&&run===archiveReadEpoch;const root=$('archiveDetail');root.textContent='Loading newsletter…';try{const d=read(await db.rpc('newsletter_archive_get',{p_newsletter_id:id}));if(!active())return;if(d?.id!==id||!Array.isArray(d.sections)||!Array.isArray(d.files))throw Error('Unexpected newsletter response.');root.replaceChildren();const close=el('button','Close newsletter','alumni-button');close.type='button';close.onclick=clearArchiveDetail;root.append(close,el('h2',d.title),el('p',d.issue_date||''),el('p',d.introduction||'','archive-copy'));const targets=new Map();for(const s of d.sections){const a=el('article');a.append(el('h3',s.heading||''),el('p',s.author_name||''),el('p',s.body||'','archive-copy'));root.append(a);targets.set(s.id,a);}for(const f of d.files){const parent=targets.get(f.section_id)||root;const b=el('button',['photo','cover_image'].includes(f.file_type)?'View photo: '+f.file_name:'Download '+f.file_name,'alumni-button');b.type='button';const notice=el('p','');parent.append(b,notice);b.onclick=async()=>{if(!active())return;b.disabled=true;try{const {data:{session}}=await db.auth.getSession();if(!session||!active())throw Error('Sign in again.');const res=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-archive-files',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({newsletter_id:id,file_id:f.id})});if(!res.ok)throw Error('Attachment unavailable. Refresh the archive.');const blob=await res.blob();if(!active())return;const url=URL.createObjectURL(blob);archiveUrls.push(url);if(['photo','cover_image'].includes(f.file_type)){const img=document.createElement('img');img.src=url;img.alt=f.alt_text||'';img.className='archive-photo';notice.replaceChildren(img,el('span',f.caption||''));b.hidden=true;}else{const a=document.createElement('a');a.href=url;a.download=f.file_name||'newsletter';a.click();notice.textContent='Download requested.';}}catch(e){if(active())notice.textContent=e.message;}finally{if(active())b.disabled=false;}};}root.scrollIntoView({block:'start'});}catch(e){if(active())root.textContent=e.message;}}
+if(page==='portal'){$('archiveReload').onclick=loadArchive;$('archiveSearch').oninput=renderArchive;$('archiveYear').onchange=renderArchive;}

@@ -64,3 +64,5 @@
 @media(max-width:600px){.payment-options{grid-template-columns:1fr}}
     }
 }
+
+.archive-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.archive-copy{white-space:pre-wrap;overflow-wrap:anywhere}.archive-photo{display:block;max-width:100%;height:auto;margin:12px 0}#archiveDetail article{border-top:1px solid #ddd;padding:16px 0}#archiveDetail{overflow-wrap:anywhere}#archiveDetail button{margin:8px 0}
