@@ -221,3 +221,46 @@ async function productionPreview(id,sync=false){
 
 $('productionSync').onclick=async()=>{if(busy||!productionReady)return;busy=true;try{await productionPreview(selected,true);}finally{busy=false;}};
 $('productionSend').onclick=async()=>{if(busy||!productionReady?.production_enabled||productionReady.newsletter_id!==selected)return;const id=selected,count=productionReady.recipient_count;if(!confirm('Send this newsletter to '+count+' subscribed alumni?'))return;busy=true;productionReady=null;$('productionSend').disabled=true;$('productionSync').disabled=true;try{const {data:{session}}=await db.auth.getSession();if(!session)throw Error('Sign in again.');const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:'send_production',newsletter_id:id,expected_count:count,confirm:true})});const r=await response.json();if(!response.ok||r.success!==true||r.status!=='submitted')throw Error(r.error||'Submission not confirmed');$('productionMessage').textContent='Submitted to Brevo. Campaign #'+r.campaign_id+'. Delivery is not yet confirmed.';}catch(e){$('productionMessage').textContent=e.message+' Review history before retrying.';}finally{busy=false;}};
+
+// Officer-only delivery history; server independently authorizes every request.
+let historyRows=[], historyStats=new Map(), historyBusy=false;
+const histDate=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString():'Not recorded';
+const histCount=v=>Number.isSafeInteger(v)&&v>=0?String(v):'—';
+const histReview=r=>['unknown','failed'].includes(r.delivery_status)||historyStats.get(r.delivery_id)?.review_required===true;
+async function historyRequest(body){
+ if(!officer)throw Error('Officer access required.');
+ const {data:{session},error}=await db.auth.getSession();if(error||!session)throw Error('Sign in again.');
+ const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-history',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await response.json();if(!response.ok||r.success!==true||r.emails_sent!==0)throw Error(r.error||'History request failed.');return r;
+}
+function histElement(tag,value,cls){const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;}
+function renderHistory(){
+ const root=$('histRows');root.replaceChildren();
+ const prod=historyRows.filter(r=>r.delivery_type==='production');
+ $('histProduction').textContent=prod.length;$('histSent').textContent=prod.filter(r=>r.delivery_status==='sent').length;$('histReview').textContent=historyRows.filter(histReview).length;
+ const q=$('histSearch').value.trim().toLowerCase(),type=$('histType').value,status=$('histStatus').value;
+ const rows=historyRows.filter(r=>String(r.title||'').toLowerCase().includes(q)&&(!type||r.delivery_type===type)&&(!status||(status==='review'?histReview(r):r.delivery_status===status)));
+ if(!rows.length){root.textContent='No matching delivery records.';return;}
+ for(const r of rows){
+  const card=histElement('article','','history-card'),head=histElement('div','','history-head');
+  head.append(histElement('h3',r.title||'Untitled newsletter'),histElement('span',histReview(r)?'Needs review':String(r.delivery_status),'history-status'));card.append(head);
+  card.append(histElement('p',(r.delivery_type==='production'?'Production':'Private test')+' · Campaign #'+(r.brevo_campaign_id??'—')+' · Intended recipients: '+histCount(r.recipient_count)),histElement('p','Created: '+histDate(r.created_at)+' · Sent: '+histDate(r.sent_at),'history-muted'));
+  const info=historyStats.get(r.delivery_id);
+  if(info){
+   card.append(histElement('p','Brevo: '+info.provider_status+' · Checked '+histDate(info.checked_at)+(info.review_required?' · Manual review required':'')));
+   const g=info.statistics||{},metrics=histElement('div','','history-metrics history-detail-metrics');
+   const rate=Number.isSafeInteger(g.sent)&&g.sent>0&&Number.isSafeInteger(g.delivered)?(100*g.delivered/g.sent).toFixed(1)+'%':'—';
+   for(const [label,value] of [['Sent',histCount(g.sent)],['Delivered',histCount(g.delivered)],['Delivery rate',rate],['Unique opens',histCount(g.unique_opens)],['Unique clicks',histCount(g.unique_clicks)],['Soft bounces',histCount(g.soft_bounces)],['Hard bounces',histCount(g.hard_bounces)],['Unsubscribes',histCount(g.unsubscribes)]]){const cell=histElement('div',label);cell.append(histElement('strong',value));metrics.append(cell);}card.append(metrics,histElement('p','Engagement may include automated activity. Statistics are from the latest refresh.','history-muted'));
+  }
+  if(r.delivery_type==='production'&&r.brevo_campaign_id){const b=histElement('button','Refresh campaign status');b.type='button';b.disabled=historyBusy;b.onclick=()=>refreshHistory(r.delivery_id);card.append(b);}
+  else if(r.delivery_type==='test')card.append(histElement('p','Test submission is not a production send.','history-muted'));
+  root.append(card);
+ }
+}
+async function loadHistoryRows(){const r=await historyRequest({action:'list'});if(!Array.isArray(r.deliveries))throw Error('Unexpected history response.');historyRows=r.deliveries;}
+async function refreshHistory(id){
+ if(historyBusy||!officer)return;historyBusy=true;$('histLoad').disabled=true;renderHistory();$('histMessage').textContent=id?'Checking Brevo campaign…':'Loading delivery history…';
+ try{if(id){const r=await historyRequest({action:'refresh',delivery_id:id});if(r.delivery_id!==id)throw Error('Unexpected campaign response.');historyStats.set(id,{...r,checked_at:new Date().toISOString()});}await loadHistoryRows();$('histMessage').textContent=id?(historyStats.get(id).review_required?'Campaign checked; manual review required.':'Campaign checked and history refreshed.'):'Delivery history loaded.';if(id&&historyStats.get(id).reconciled){try{await drafts();if(selected===historyRows.find(r=>r.delivery_id===id)?.newsletter_id){resetDelivery(null);$('detail').hidden=true;$('emptyEditor').hidden=false;selected=null;}}catch(e){$('histMessage').textContent+=' Reopen the newsletter to refresh its status.';}}}
+ catch(e){$('histMessage').textContent=e.message||'History unavailable.';}finally{historyBusy=false;$('histLoad').disabled=false;renderHistory();}
+}
+$('histLoad').onclick=()=>refreshHistory();for(const id of ['histSearch','histType','histStatus'])$(id).addEventListener(id==='histSearch'?'input':'change',renderHistory);
