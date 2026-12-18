@@ -15,13 +15,13 @@ async function openDraft(id){
  const f=$('edit');f.elements.title.value=d.title||'';f.elements.subject.value=d.email_subject||'';f.elements.intro.value=d.introduction||'';f.elements.date.value=d.issue_date||'';
  f.hidden=false;for(const field of f.querySelectorAll('input,textarea,button'))field.disabled=editable!==true;
  $('detailMessage').textContent=editable===true?'':'This newsletter is read-only.';
- renderSections(result);await refreshFiles();detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
+ renderSections(result);await refreshFiles();await loadReview(d);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
 }
 async function editors(){const rows=await rpc('newsletter_list_editors');$('editors').replaceChildren();for(const e of rows||[])item($('editors'),e.display_name,e.email+' · '+(e.effective_access?'Active':'Inactive'),'Revoke access',async()=>{if(confirm('Revoke this editor’s access?')){await rpc('newsletter_revoke_editor',{p_user_id:e.user_id});await editors();}});}
 async function enter(){const {data:{session}}=await db.auth.getSession();if(!session)return;if(await rpc('newsletter_has_access')!==true){await db.auth.signOut();throw new Error('Your account is not authorized for Newsletter Studio.');}officer=await rpc('newsletter_is_officer')===true;$('login').hidden=true;$('studio').hidden=false;$('officer').hidden=!officer;await drafts();if(officer)await editors();}
 action($('login'),async f=>{const {error}=await db.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error)throw error;$('login').reset();await enter();msg('Signed in.');});
 action($('create'),async f=>{const id=await rpc('newsletter_create_draft',{p_title:f.get('title'),p_creation_method:f.get('method')});await drafts();await openDraft(id);msg('Draft created.');});
-action($('edit'),async f=>{await rpc('newsletter_save_draft',{p_id:selected,p_title:f.get('title'),p_email_subject:f.get('subject'),p_introduction:f.get('intro'),p_issue_date:f.get('date')});await drafts();$('detailMessage').textContent='Draft saved.';msg('Draft saved.');});
+action($('edit'),async f=>{await rpc('newsletter_save_draft',{p_id:selected,p_title:f.get('title'),p_email_subject:f.get('subject'),p_introduction:f.get('intro'),p_issue_date:f.get('date')});savedDetails=detailValues();await drafts();$('detailMessage').textContent='Draft saved.';msg('Draft saved.');});
 action($('authorize'),async f=>{if(!officer)throw new Error('Officer access required');await rpc('newsletter_authorize_editor',{p_email:f.get('email'),p_display_name:f.get('name'),p_expires_at:f.get('expires')?new Date(f.get('expires')+'T23:59:59').toISOString():null});await editors();$('authorize').reset();msg('Editor authorized.');});
 
 
@@ -61,7 +61,7 @@ async function refreshFiles(){
  }catch(e){previewFilesError=true;fm(e.message);}
 }
 action(ff,async data=>{try{if(!canEdit||!selected)throw new Error('Editing is not allowed.');const file=data.get('file');if(!file||!file.size||file.size>10485760)throw new Error('Choose a file up to 10 MB.');if(['photo','cover_image'].includes(data.get('file_type'))&&!String(data.get('alt_text')||'').trim())throw new Error('Please enter an image description.');await fileRequest('upload',data);ff.reset();await refreshFiles();fm('File uploaded.');}catch(e){fm(e.message);}});
-$('logout').onclick=async()=>{if(busy)return;await db.auth.signOut();location.reload();};enter().catch(e=>msg(e.message));
+$('logout').onclick=async()=>{if(busy)return;await db.auth.signOut();location.reload();};
 
 // Private, local preview. No email is sent and no files are published.
 const pd=$('previewDialog'), paper=$('previewPaper');let previewUrls=[],previewRun=0;
@@ -83,3 +83,27 @@ $('previewOpen').onclick=async()=>{
  $('previewMessage').textContent=warnings.join(' ')||'Private preview only. Nothing will be sent.';previewWidth(false);pd.showModal();
  for(const job of jobs){if(run!==previewRun||selected!==issue)return;try{const data=new FormData();data.set('file_id',job.file.id);const blob=await fileRequest('download',data);if(run!==previewRun||selected!==issue)return;const url=URL.createObjectURL(blob);previewUrls.push(url);job.img.onerror=()=>{job.img.hidden=true;job.status.hidden=false;job.status.textContent='Image could not be displayed.';};job.img.src=url;job.img.hidden=false;job.status.hidden=true;}catch(e){if(run===previewRun)job.status.textContent='Image unavailable: '+e.message;}}
 };
+
+// Review actions use existing server-authorized RPCs. No delivery calls.
+let savedDetails='', reviewStatus='';
+function detailValues(){const f=$('edit').elements;return JSON.stringify([f.title.value,f.subject.value,f.intro.value,f.date.value]);}
+const reviewMsg=t=>{$('reviewMessage').textContent=t;};
+async function loadReview(d){
+ savedDetails=detailValues();reviewStatus=d.status;
+ $('reviewState').textContent='Status: '+String(d.status).replaceAll('_',' ');
+ $('submitReview').hidden=!(canEdit&&['draft','revision_requested'].includes(d.status));
+ $('reviewForm').hidden=!(officer&&d.status==='submitted');$('reviewForm').reset();reviewMsg('');
+ const root=$('reviewHistory');root.replaceChildren();
+ try{const rows=await rpc('newsletter_get_reviews',{p_newsletter_id:d.id});if(!Array.isArray(rows))throw new Error('Unexpected review history.');
+ if(!rows.length)root.textContent='No reviews yet.';
+ for(const r of rows){const card=node(root,'article');node(card,'strong',String(r.decision||'Review').replaceAll('_',' '));if(r.feedback)node(card,'p',r.feedback,'review-feedback');const date=r.created_at||r.reviewed_at;if(date)node(card,'p',new Date(date).toLocaleString(),'review-note');}
+ }catch(e){root.textContent='Review history unavailable: '+e.message;}
+}
+$('submitReview').onclick=async()=>{
+ if(busy||!selected||!canEdit||!['draft','revision_requested'].includes(reviewStatus))return;
+ if(savedDetails!==detailValues()||!sf.hidden||ff.elements.file.files.length){reviewMsg('Save your draft and finish or cancel any section or file edits before submitting.');return;}
+ if(!confirm('Submit this saved newsletter for officer review? Editing will be locked.'))return;
+ busy=true;const b=$('submitReview');b.disabled=true;try{const id=selected;const ok=await rpc('newsletter_submit',{p_newsletter_id:id});if(ok!==true)throw new Error('Submission was not confirmed. Reopen the draft to check its status.');await openDraft(id);await drafts();reviewMsg('Submitted for officer review. No email sent.');}catch(e){reviewMsg(e.message);}finally{busy=false;b.disabled=false;}
+};
+action($('reviewForm'),async f=>{try{if(!officer||reviewStatus!=='submitted')throw new Error('Officer review requires a submitted newsletter.');const decision=f.get('decision'),feedback=String(f.get('feedback')||'').trim();if(!['approved','revision_requested'].includes(decision))throw new Error('Choose a decision.');if(decision==='revision_requested'&&!feedback)throw new Error('Enter feedback explaining the requested revisions.');if(!confirm(decision==='approved'?'Approve this newsletter? No email will be sent.':'Return this newsletter for revisions?'))return;const id=selected;const ok=await rpc('newsletter_review',{p_newsletter_id:id,p_decision:decision,p_feedback:feedback});if(ok!==true)throw new Error('Decision was not confirmed. Reopen the draft to check its status.');await openDraft(id);await drafts();reviewMsg(decision==='approved'?'Newsletter approved. No email sent.':'Revisions requested.');}catch(e){reviewMsg(e.message);}});
+enter().catch(e=>msg(e.message));
