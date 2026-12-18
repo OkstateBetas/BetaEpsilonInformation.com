@@ -41,7 +41,7 @@
    $('workspace').hidden=false;$('login').hidden=true;$('refresh').hidden=false;
    $('officer-tools').hidden=!manage;$('officer-note').hidden=!manage;$('import').disabled=tree.nodes.length>0;
    $('legend').textContent=manage?'Dashed lines = draft connections':'Click a name to explore its connections';
-   layout();populateFilters();renderGraph();renderDetails();search();if(first)fit();
+   layout();populateFilters();renderGraph();renderDetails();search();if(first){if(innerWidth<=800&&tree.nodes.length){const n=tree.nodes.find(n=>n.founder)||tree.nodes[0];applyScale(.85,coords.get(n.id));}else fit();}
    notice('');
   }catch(e){if(token===epoch)clearData(denied(e)?'You do not currently have permission to view this tree.':'Unable to load the family tree: '+(e.message||'Check your connection.'));}
   finally{if(token===epoch){loading=false;$('refresh').disabled=false;}}
@@ -107,22 +107,23 @@
  $('reset-filters').onclick=()=>{for(const id of filterIds)$(id).value='';if(tree){renderGraph();search();}};
  function renderGraph(){
   const nodes=$('nodes'),canvas=$('connections'),diagram=$('diagram');
-  nodes.replaceChildren();diagram.style.width=w+'px';diagram.style.height=h+'px';
+  nodes.replaceChildren();diagram.classList.toggle('branching',$('layout-mode').value==='tree');diagram.style.width=w+'px';diagram.style.height=h+'px';
   // Cap the bitmap resolution; layout coordinates remain in CSS pixels.
   const bitmapScale=Math.min(1,4000/Math.max(w,h));
   canvas.width=Math.max(1,Math.ceil(w*bitmapScale));canvas.height=Math.max(1,Math.ceil(h*bitmapScale));canvas.style.width=w+'px';canvas.style.height=h+'px';
   const ctx=canvas.getContext('2d');ctx.setTransform(bitmapScale,0,0,bitmapScale,0,0);ctx.clearRect(0,0,w,h);
   const focus=lineage(),{hits,context}=filterContext();
   const founders=tree.nodes.filter(n=>n.founder).map(n=>coords.get(n.id));
-  if(founders.length&&$('layout-mode').value==='automatic'){const left=Math.min(...founders.map(p=>p.x))-105,right=Math.max(...founders.map(p=>p.x))+105,y=founders[0].y;ctx.fillStyle='#eee5f5';ctx.fillRect(left,y-63,right-left,110);ctx.fillStyle='#512583';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText('FOUNDING BROTHERS',(left+right)/2,y-42);}
+  if(founders.length&&$('layout-mode').value!=='original'){const left=Math.min(...founders.map(p=>p.x))-105,right=Math.max(...founders.map(p=>p.x))+105,y=founders[0].y;ctx.fillStyle='#eee5f5';ctx.fillRect(left,y-63,right-left,110);ctx.fillStyle='#512583';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText('FOUNDING BROTHERS',(left+right)/2,y-42);}
 
   $('filter-summary').textContent=hits.size+' of '+tree.nodes.length+' brothers match · ancestors retained for context';
   for(const e of tree.edges){
    const a=coords.get(e.big),b=coords.get(e.little);if(!a||!b)continue;
    const active=selected&&focus.has(e.big)&&focus.has(e.little);
-   ctx.strokeStyle=selected?(active?'#512583':'#e4ddeb'):e.confirmed?'#79539d':'#98713d';
+   ctx.strokeStyle=selected?(active?'#512583':'#e4ddeb'):e.confirmed?'#79539d':'#967ab0';
    ctx.globalAlpha=context.has(e.big)&&context.has(e.little)?1:.12;ctx.lineWidth=active?5:3.5;ctx.setLineDash(e.confirmed?[]:[9,7]);ctx.beginPath();
-   if(Math.abs(b.y-a.y)<65){ctx.moveTo(a.x+(b.x>a.x?90:-90),a.y);ctx.lineTo(b.x+(b.x>a.x?-90:90),b.y);}
+   if($('layout-mode').value==='tree'){const dir=b.y>a.y?1:-1;const start=a.y+30*dir,end=b.y-30*dir,mid=(start+end)/2;ctx.lineWidth=active?7:4.5;ctx.moveTo(a.x,start);ctx.bezierCurveTo(a.x,mid,b.x,mid,b.x,end);}
+   else if(Math.abs(b.y-a.y)<65){ctx.moveTo(a.x+(b.x>a.x?90:-90),a.y);ctx.lineTo(b.x+(b.x>a.x?-90:90),b.y);}
    else {const dir=b.y>a.y?1:-1;ctx.moveTo(a.x,a.y+30*dir);const end=b.y-30*dir;if($('layout-mode').value==='automatic'){const mid=(a.y+b.y)/2;ctx.lineTo(a.x,mid);ctx.lineTo(b.x,mid);}ctx.lineTo(b.x,end);}
    ctx.stroke();
   }
@@ -151,7 +152,7 @@
  function fit(){if(!tree)return;const vp=$('viewport');applyScale(Math.min(1.2,(vp.clientWidth-30)/w,(vp.clientHeight-30)/h),{x:w/2,y:h/2});}
  function select(id,center){
   if(!byId(id))return;selected=id;$('search').value='';$('results').hidden=true;renderGraph();renderDetails();
-  if(center){applyScale(Math.max(scale,.85),coords.get(id));}
+  if(center||innerWidth<=800){applyScale(Math.max(scale,.85),coords.get(id));} if(innerWidth<=800){$('toggle-details').textContent='Brother details: '+byId(id).name;}
  }
  function relationList(box,label,links,key){
   box.append(make('h3',label));
@@ -224,15 +225,18 @@
  $('clear').onclick=()=>{if(!tree)return;selected=null;$('search').value='';$('results').hidden=true;renderGraph();renderDetails();fit();};
  $('add').onclick=()=>edit();$('import').onclick=()=>$('file').click();$('file').onchange=()=>importDraft($('file').files[0]);$('refresh').onclick=()=>refresh();
  $('edit-search').oninput=drawChoices;$('edit-big').onchange=()=>{bigChoice=$('edit-big').value;$('edit-reviewed').checked=false;$('edit-reviewed').disabled=!bigChoice;};$('edit-form').onsubmit=save;$('close').onclick=()=>{if(!saving)$('editor').close();};$('editor').addEventListener('cancel',e=>{if(saving)e.preventDefault();});
- const vp=$('viewport'), pointers=new Map();let gesture=null, suppressClick=false;
+ const vp=$('viewport'), pointers=new Map();
+ $('quick-in').onclick=()=>$('zoom-in').click();$('quick-out').onclick=()=>$('zoom-out').click();$('quick-fit').onclick=fit;$('quick-full').onclick=()=>$('fullscreen').click();
+ $('toggle-details').onclick=()=>{const open=$('toggle-details').getAttribute('aria-expanded')!=='true';$('toggle-details').setAttribute('aria-expanded',String(open));};let gesture=null, suppressClick=false;
  const local=(x,y)=>{const r=vp.getBoundingClientRect();return {x:x-r.left-vp.clientLeft,y:y-r.top-vp.clientTop};};
  const world=p=>({x:(vp.scrollLeft+p.x-$('diagram').offsetLeft)/scale,y:(vp.scrollTop+p.y-$('diagram').offsetTop)/scale});
  vp.addEventListener('wheel',e=>{if(!tree)return;e.preventDefault();const p=local(e.clientX,e.clientY),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?vp.clientHeight:1);applyScale(scale*Math.exp(-Math.max(-180,Math.min(180,delta))*.003),world(p),p);},{passive:false});
  function startGesture(){const ps=[...pointers.values()];if(ps.length>=2){const [a,b]=ps,m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};gesture={pinch:true,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),scale,anchor:world(m)};suppressClick=true;}else if(ps.length){const p=ps[0];gesture={p,sx:vp.scrollLeft,sy:vp.scrollTop};}else gesture=null;}
- vp.addEventListener('pointerdown',e=>{if(!tree||e.button!==0)return;if(!pointers.size)suppressClick=false;pointers.set(e.pointerId,local(e.clientX,e.clientY));startGesture();});
+ vp.addEventListener('pointerdown',e=>{if(!tree||e.button!==0)return;if(!pointers.size)suppressClick=false;pointers.set(e.pointerId,local(e.clientX,e.clientY));startGesture();if(pointers.size>=2){for(const id of pointers.keys()){try{vp.setPointerCapture(id);}catch{}}}});
  vp.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId)||!gesture)return;const p=local(e.clientX,e.clientY);pointers.set(e.pointerId,p);if(gesture.pinch&&pointers.size>=2){const [a,b]=[...pointers.values()],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};applyScale(gesture.scale*Math.hypot(a.x-b.x,a.y-b.y)/gesture.d,gesture.anchor,m);}else if(!gesture.pinch){const dx=p.x-gesture.p.x,dy=p.y-gesture.p.y;if(Math.hypot(dx,dy)>5||suppressClick){suppressClick=true;vp.scrollLeft=gesture.sx-dx;vp.scrollTop=gesture.sy-dy;}}if(suppressClick){try{vp.setPointerCapture(e.pointerId);}catch{}e.preventDefault();}});
  for(const evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,e=>{if(pointers.delete(e.pointerId))startGesture();});
  vp.addEventListener('click',e=>{if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}},true);
+ vp.addEventListener('dblclick',e=>{if(!tree)return;const p=local(e.clientX,e.clientY);applyScale(Math.max(.85,scale*1.5),world(p),p);});
  vp.addEventListener('keydown',e=>{if(!tree||e.target!==vp)return;if(['+','=','-','0'].includes(e.key)){e.preventDefault();if(e.key==='0')fit();else applyScale(scale*(e.key==='-'?1/1.2:1.2));}});
  $('reset-view').onclick=()=>{if(tree)applyScale(1,{x:w/2,y:h/2});};
  const workspace=$('workspace');$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(workspace.requestFullscreen)await workspace.requestFullscreen();else throw Error();}catch{workspace.classList.toggle('expanded');$('fullscreen').textContent=workspace.classList.contains('expanded')?'Exit full screen':'Full screen';requestAnimationFrame(fit);}};
