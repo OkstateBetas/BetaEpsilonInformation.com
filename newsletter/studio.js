@@ -141,7 +141,7 @@ async function deliveryAction(send){
  if(busy||!officer||!selected||!deliveryDraft||deliveryDraft.id!==selected||deliveryDraft.status!=='approved')return;
  const id=selected;
  if(send&&deliveryReadyId!==id)return;
- if(send&&!confirm('Send ONE text-only test email to brodeyward@gmail.com? This does not distribute the newsletter to alumni.'))return;
+ if(send&&!confirm('Send ONE test with authorized photos (if any) email to brodeyward@gmail.com? This does not distribute the newsletter to alumni.'))return;
  busy=true;deliveryReadyId=null;$('deliveryCheck').disabled=true;$('deliverySend').disabled=true;
  $('deliveryMessage').removeAttribute('data-kind'); $('deliveryMessage').textContent=send?'Submitting test email…':'Checking delivery readiness…';
  try{
@@ -153,7 +153,7 @@ async function deliveryAction(send){
    $('deliveryMessage').textContent='Test submitted to Brevo. Campaign #'+result.campaign_id+'. Check your inbox and spam folder. Inbox delivery is not yet confirmed.';
   }else{
    if(result.mode!=='Read-only delivery check'||result.newsletter_id!==id||result.status!=='approved'||result.test_list_id!==4||result.test_recipient!=='brodeyward@gmail.com'||result.emails_sent!==0||typeof result.ready_to_send!=='boolean')throw new Error('Unexpected readiness response.');
-   if(result.ready_to_send===true&&!result.previous_delivery){deliveryReadyId=id;$('deliveryMessage').dataset.kind='success';$('deliveryMessage').textContent='✓ Ready for one text-only test. No email sent.';}
+   if(result.ready_to_send===true&&!result.previous_delivery){deliveryReadyId=id;$('deliveryMessage').dataset.kind='success';$('deliveryMessage').textContent='✓ Ready for one test with '+String(result.authorized_photos ?? 0)+' authorized photo(s). No email sent.';}
    else{$('deliveryMessage').textContent='Existing test delivery: '+String(result.previous_delivery?.status||'review required')+'. Sending is blocked; review history before retrying.';}
   }
  }catch(e){$('deliveryMessage').dataset.kind='error';$('deliveryMessage').textContent=(e.message||'Delivery request failed.')+(send?' Do not retry until delivery history has been checked.':'');}
