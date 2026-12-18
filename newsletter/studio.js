@@ -5,6 +5,7 @@ function action(form,fn){form.addEventListener('submit',async e=>{e.preventDefau
 function item(root,title,desc,label,fn){const a=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),b=document.createElement('button');h.textContent=title;p.textContent=desc;b.type="button";b.textContent=label;b.onclick=async()=>{if(busy)return;busy=true;b.disabled=true;try{await fn();}catch(e){msg(e.message);p.textContent=desc+" — "+e.message;}finally{busy=false;b.disabled=false;}};a.append(h,p,b);root.append(a);}
 async function drafts(){const rows=await rpc('newsletter_list_drafts');$('drafts').replaceChildren();for(const d of rows||[])item($('drafts'),d.title,d.status,'Open',()=>openDraft(d.id));if(!rows?.length)$('drafts').textContent='No newsletters yet.';}
 async function openDraft(id){
+ resetDelivery(null);
  const result=await rpc('newsletter_get_draft',{p_id:id});
  const raw=result?.draft??result?.newsletter??result?.issue??result;
  const d=Array.isArray(raw)?raw[0]:raw;
@@ -15,7 +16,7 @@ async function openDraft(id){
  const f=$('edit');f.elements.title.value=d.title||'';f.elements.subject.value=d.email_subject||'';f.elements.intro.value=d.introduction||'';f.elements.date.value=d.issue_date||'';
  f.hidden=false;for(const field of f.querySelectorAll('input,textarea,button'))field.disabled=editable!==true;
  $('detailMessage').textContent=editable===true?'':'This newsletter is read-only.';
- renderSections(result);await refreshFiles();await loadReview(d);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
+ renderSections(result);await refreshFiles();await loadReview(d);resetDelivery(d);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
 }
 async function editors(){const rows=await rpc('newsletter_list_editors');$('editors').replaceChildren();for(const e of rows||[])item($('editors'),e.display_name,e.email+' · '+(e.effective_access?'Active':'Inactive'),'Revoke access',async()=>{if(confirm('Revoke this editor’s access?')){await rpc('newsletter_revoke_editor',{p_user_id:e.user_id});await editors();}});}
 async function enter(){const {data:{session}}=await db.auth.getSession();if(!session)return;if(await rpc('newsletter_has_access')!==true){await db.auth.signOut();throw new Error('Your account is not authorized for Newsletter Studio.');}officer=await rpc('newsletter_is_officer')===true;$('login').hidden=true;$('studio').hidden=false;$('officer').hidden=!officer;await drafts();if(officer)await editors();}
@@ -126,4 +127,39 @@ async function subscriberAction(sync){
 }
 $('subCheck').onclick=()=>subscriberAction(false);
 $('subSync').onclick=()=>subscriberAction(true);
+// Officer-only test delivery. Server independently verifies all permissions.
+let deliveryReadyId=null, deliveryDraft=null;
+function resetDelivery(d){
+ deliveryReadyId=null;deliveryDraft=d;
+ $('deliveryPanel').hidden=!(officer&&d);
+ $('deliveryCheck').disabled=!(d&&d.status==='approved'&&!d.sent_at&&d.creation_method==='builder');
+ $('deliverySend').disabled=true;
+ $('deliveryState').textContent=d?'Status: '+String(d.status).replaceAll('_',' '):'Select a newsletter.';
+ $('deliveryMessage').textContent=d&&$('deliveryCheck').disabled?'An approved, unsent builder newsletter is required.':'';
+}
+async function deliveryAction(send){
+ if(busy||!officer||!selected||!deliveryDraft||deliveryDraft.id!==selected||deliveryDraft.status!=='approved')return;
+ const id=selected;
+ if(send&&deliveryReadyId!==id)return;
+ if(send&&!confirm('Send ONE text-only test email to brodeyward@gmail.com? This does not distribute the newsletter to alumni.'))return;
+ busy=true;deliveryReadyId=null;$('deliveryCheck').disabled=true;$('deliverySend').disabled=true;
+ $('deliveryMessage').textContent=send?'Submitting test email…':'Checking delivery readiness…';
+ try{
+  const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
+  const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:send?'send_test':'check',newsletter_id:id,confirm:send})});
+  const result=await response.json();if(!response.ok||result.success!==true)throw new Error(result.error||'Delivery request failed.');
+  if(send){
+   if(result.status!=='submitted'||result.recipient!=='brodeyward@gmail.com'||result.officially_distributed!==false||!Number.isSafeInteger(result.campaign_id))throw new Error('Unexpected delivery response. Review history before retrying.');
+   $('deliveryMessage').textContent='Test submitted to Brevo. Campaign #'+result.campaign_id+'. Check your inbox and spam folder. Inbox delivery is not yet confirmed.';
+  }else{
+   if(result.mode!=='Read-only delivery check'||result.newsletter_id!==id||result.status!=='approved'||result.test_list_id!==4||result.test_recipient!=='brodeyward@gmail.com'||result.emails_sent!==0||typeof result.ready_to_send!=='boolean')throw new Error('Unexpected readiness response.');
+   if(result.ready_to_send===true&&!result.previous_delivery){deliveryReadyId=id;$('deliveryMessage').textContent='Ready for one text-only test. No email sent.';}
+   else{$('deliveryMessage').textContent='Existing test delivery: '+String(result.previous_delivery?.status||'review required')+'. Sending is blocked; review history before retrying.';}
+  }
+ }catch(e){$('deliveryMessage').textContent=(e.message||'Delivery request failed.')+(send?' Do not retry until delivery history has been checked.':'');}
+ finally{busy=false;$('deliveryCheck').disabled=false;$('deliverySend').disabled=deliveryReadyId!==selected;}
+}
+$('deliveryCheck').onclick=()=>deliveryAction(false);
+$('deliverySend').onclick=()=>deliveryAction(true);
+
 enter().catch(e=>msg(e.message));

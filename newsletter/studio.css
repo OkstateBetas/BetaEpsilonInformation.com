@@ -9,3 +9,5 @@ header{padding:30px max(5%,calc((100% - 1320px)/2));background:linear-gradient(1
 #reviewPanel{border-color:#492477}#reviewState{font-weight:600;color:#492477}.review-note{color:#62596d;font-size:.9rem}.review-feedback{white-space:pre-wrap}#reviewMessage{color:#492477}#reviewForm{background:#faf8fc}
 
 .subscriber-panel{background:#fff;border:1px solid #ded6e7;border-radius:16px;padding:24px;margin:24px 0}.subscriber-panel h2{color:#492477;margin-top:0}.subscriber-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:16px 0}.subscriber-grid>div{border:1px solid #ded6e7;border-radius:10px;padding:14px;background:#faf8fc}.subscriber-grid strong{display:block;font-size:1.8rem;color:#492477}#subMessage{overflow-wrap:anywhere}
+
+.delivery-panel{border-color:#492477}.delivery-panel h2{color:#492477}.delivery-actions{display:flex;flex-wrap:wrap;gap:10px}.delivery-actions button{margin:0}#deliveryMessage{overflow-wrap:anywhere;color:#492477;white-space:pre-wrap}
