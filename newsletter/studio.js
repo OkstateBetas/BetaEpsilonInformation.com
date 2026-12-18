@@ -5,7 +5,7 @@ function action(form,fn){form.addEventListener('submit',async e=>{e.preventDefau
 function item(root,title,desc,label,fn){const a=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),b=document.createElement('button');h.textContent=title;p.textContent=desc;b.type="button";b.textContent=label;b.onclick=async()=>{if(busy)return;busy=true;b.disabled=true;try{await fn();}catch(e){msg(e.message);p.textContent=desc+" — "+e.message;}finally{busy=false;b.disabled=false;}};a.append(h,p,b);root.append(a);}
 async function drafts(){const rows=await rpc('newsletter_list_drafts');$('drafts').replaceChildren();for(const d of rows||[])item($('drafts'),d.title,d.status,'Open',()=>openDraft(d.id));if(!rows?.length)$('drafts').textContent='No newsletters yet.';}
 async function openDraft(id){
- resetDelivery(null);
+ resetDelivery(null);resetMedia(null);
  const result=await rpc('newsletter_get_draft',{p_id:id});
  const raw=result?.draft??result?.newsletter??result?.issue??result;
  const d=Array.isArray(raw)?raw[0]:raw;
@@ -16,7 +16,7 @@ async function openDraft(id){
  const f=$('edit');f.elements.title.value=d.title||'';f.elements.subject.value=d.email_subject||'';f.elements.intro.value=d.introduction||'';f.elements.date.value=d.issue_date||'';
  f.hidden=false;for(const field of f.querySelectorAll('input,textarea,button'))field.disabled=editable!==true;
  $('detailMessage').textContent=editable===true?'':'This newsletter is read-only.';
- renderSections(result);await refreshFiles();await loadReview(d);resetDelivery(d);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
+ renderSections(result);await refreshFiles();await loadReview(d);resetDelivery(d);resetMedia(d);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
 }
 async function editors(){const rows=await rpc('newsletter_list_editors');$('editors').replaceChildren();for(const e of rows||[])item($('editors'),e.display_name,e.email+' · '+(e.effective_access?'Active':'Inactive'),'Revoke access',async()=>{if(confirm('Revoke this editor’s access?')){await rpc('newsletter_revoke_editor',{p_user_id:e.user_id});await editors();}});}
 async function enter(){const {data:{session}}=await db.auth.getSession();if(!session)return;if(await rpc('newsletter_has_access')!==true){await db.auth.signOut();throw new Error('Your account is not authorized for Newsletter Studio.');}officer=await rpc('newsletter_is_officer')===true;$('login').hidden=true;$('studio').hidden=false;$('officer').hidden=!officer;await drafts();if(officer)await editors();}
@@ -163,3 +163,30 @@ $('deliveryCheck').onclick=()=>deliveryAction(false);
 $('deliverySend').onclick=()=>deliveryAction(true);
 
 enter().catch(e=>msg(e.message));
+
+// Read-only officer media readiness; no release requests are implemented.
+let mediaDraft=null;
+function resetMedia(d){
+ mediaDraft=d; $('mediaPanel').hidden=!(officer&&d);
+ $('mediaCheck').disabled=!(officer&&d&&d.status==='approved');
+ $('mediaState').textContent=d?'Status: '+String(d.status).replaceAll('_',' '):'';
+ $('mediaEligible').textContent='—';$('mediaReleased').textContent='—';
+ $('mediaPhotos').replaceChildren();$('mediaMessage').removeAttribute('data-kind');
+ $('mediaMessage').textContent=d&&d.status!=='approved'?'Approve this newsletter before checking media.':'';
+}
+$('mediaCheck').onclick=async()=>{
+ if(busy||!officer||!selected||mediaDraft?.id!==selected||mediaDraft.status!=='approved')return;
+ const id=selected;busy=true;resetMedia(mediaDraft);$('mediaCheck').disabled=true;
+ $('mediaMessage').textContent='Checking media readiness…';
+ try{
+  const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
+  const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-media',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:'check',newsletter_id:id})});
+  const r=await response.json();if(!response.ok||r.success!==true)throw new Error(r.error||'Media check failed.');
+  if(r.mode!=='Media readiness check'||r.newsletter_id!==id||r.newsletter_status!=='approved'||r.files_released!==0||r.emails_sent!==0||!Array.isArray(r.photos)||r.eligible_photos!==r.photos.length||!r.photos.every(p=>p&&typeof p.id==='string'&&['photo','cover_image'].includes(p.file_type)&&['not_authorized','pending','released','revoked','failed'].includes(p.release_status)))throw new Error('Unexpected media readiness response.');
+  if(selected!==id)return;
+  $('mediaEligible').textContent=String(r.photos.length);$('mediaReleased').textContent=String(r.photos.filter(p=>p.release_status==='released').length);
+  for(const p of r.photos){const card=document.createElement('article'),title=document.createElement('h3'),meta=document.createElement('p'),status=document.createElement('span'),button=document.createElement('button');title.textContent=p.caption||p.file_name||'Newsletter photo';meta.textContent=(p.file_type==='cover_image'?'Cover image':'Article photo')+' · '+p.file_name;status.className='media-pill'+(p.release_status==='released'?' released':'');status.textContent=p.release_status.replaceAll('_',' ');button.type='button';button.disabled=true;button.textContent=p.release_status==='released'?'Revoke photo (not enabled)':'Authorize photo (not enabled)';card.append(title,meta,status,button);$('mediaPhotos').append(card);}
+  $('mediaMessage').dataset.kind='success';$('mediaMessage').textContent=r.photos.length?'✓ Media check complete. No photos released or emails sent.':'✓ No eligible photos found. No changes made.';
+ }catch(e){$('mediaMessage').dataset.kind='error';$('mediaMessage').textContent=e.message||'Media check failed.';}
+ finally{busy=false;$('mediaCheck').disabled=!(officer&&mediaDraft?.id===selected&&mediaDraft?.status==='approved');}
+};
