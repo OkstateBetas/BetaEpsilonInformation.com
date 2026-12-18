@@ -1,0 +1,17 @@
+/* Newsletter workspace layout; loaded after studio.css */
+#studio .workspace-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 22px; }
+#studio .workspace-sidebar, #studio .editor-pane { min-width: 0; width: 100%; }
+#studio #create { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) auto; align-items: end; gap: 12px; }
+#studio #create h3 { grid-column: 1 / -1; margin: 0; }
+#studio #create label { margin: 0; min-width: 0; }
+#studio #create input, #studio #create select { width: 100%; box-sizing: border-box; }
+#studio #create button { margin: 0; width: auto; min-height: 44px; }
+#studio .draft-panel { margin-top: 16px; border: 1px solid #492477; border-radius: 20px; padding: 14px 18px; background: white; }
+#studio .draft-panel summary { cursor: pointer; color: #492477; font-weight: 700; padding: 6px 0; }
+#studio .draft-panel summary:focus-visible { outline: 2px solid #492477; outline-offset: 4px; }
+#studio #drafts { display: grid; gap: 10px; margin-top: 12px; }
+#studio #drafts article { display: grid; grid-template-columns: minmax(0,1fr) minmax(90px,auto) auto; align-items: center; gap: 12px; margin: 0; }
+#studio #drafts article strong { overflow-wrap: anywhere; }
+#studio #drafts article p, #studio #drafts article button { margin: 0; }
+#studio #drafts article button { width: auto; min-height: 44px; }
+@media(max-width: 650px) { #studio #create { grid-template-columns: minmax(0,1fr); } #studio #create button { width: 100%; } #studio #drafts article { grid-template-columns: minmax(0,1fr) auto; } #studio #drafts article strong { grid-column: 1 / -1; } }

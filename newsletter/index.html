@@ -1,690 +1,548 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="robots" content="noindex,nofollow">
-
-    <title>Newsletter Studio | Beta Epsilon</title>
-
-    <!-- Beta Epsilon Browser Tab Logo -->
-    <link rel="icon" href="/images/logo.webp" type="image/webp">
-
-    <!-- Stylesheet -->
-    <link rel="stylesheet" href="studio.css?v=18">
-
-    <!-- Scripts -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script defer src="../alumni/settings.js"></script>
-    <script defer src="studio.js?v=18"></script>
-</head>
-
-<body>
-
-    <!-- Page Header -->
-    <header>
-        <a href="../portals/">Portal Hub</a>
-        <h1>Beta Epsilon | Newsletter Studio</h1>
-        <p>Tell our chapter's story.</p>
-    </header>
-
-    <main>
-
-        <p id="message" role="status" aria-live="polite"></p>
-
-        <!-- Editor Login -->
-        <form id="login">
-
-            <h2>Editor sign in</h2>
-
-            <label>
-                Email
-                <input name="email" type="email"
-                       autocomplete="username" required>
-            </label>
-
-            <label>
-                Password
-                <input name="password" type="password"
-                       autocomplete="current-password" required>
-            </label>
-
-            <button>Sign in</button>
-
-            <p>
-                Access requires officer authorization
-                and a verified account.
-            </p>
-
-            <a href="../alumni/portal/">
-                Account and password help
-            </a>
-
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1" name="viewport"/>
+  <meta content="noindex,nofollow" name="robots"/>
+  <title>
+   Newsletter Studio | Beta Epsilon
+  </title>
+  <link href="/images/logo.webp" rel="icon" type="image/webp"/>
+  <link href="studio.css?v=18" rel="stylesheet"/>
+  <link href="workspace.css?v=1" rel="stylesheet"/>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+  </script>
+  <script defer="" src="../alumni/settings.js">
+  </script>
+  <script defer="" src="studio.js?v=18">
+  </script>
+ </head>
+ <body>
+  <header>
+   <a href="../portals/">
+    Portal Hub
+   </a>
+   <h1>
+    Beta Epsilon | Newsletter Studio
+   </h1>
+   <p>
+    Tell our chapter's story.
+   </p>
+  </header>
+  <main>
+   <p aria-live="polite" id="message" role="status">
+   </p>
+   <form id="login">
+    <h2>
+     Editor sign in
+    </h2>
+    <label>
+     Email
+     <input autocomplete="username" name="email" required="" type="email"/>
+    </label>
+    <label>
+     Password
+     <input autocomplete="current-password" name="password" required="" type="password"/>
+    </label>
+    <button>
+     Sign in
+    </button>
+    <p>
+     Access requires officer authorization and a verified account.
+    </p>
+    <a href="../alumni/portal/">
+     Account and password help
+    </a>
+   </form>
+   <section hidden="" id="studio">
+    <button id="logout">
+     Sign out
+    </button>
+    <h2>
+     Newsletter workspace
+    </h2>
+    <div class="workspace-grid">
+     <aside class="workspace-sidebar">
+      <form id="create">
+       <h3>
+        Create newsletter
+       </h3>
+       <label>
+        Newsletter title
+        <input maxlength="200" name="title" required=""/>
+       </label>
+       <label>
+        Creation method
+        <select name="method">
+         <option value="builder">
+          Write in Newsletter Studio
+         </option>
+         <option value="upload">
+          Upload an existing document
+         </option>
+        </select>
+       </label>
+       <button>
+        Create draft
+       </button>
+      </form>
+      <details class="draft-panel" open="">
+       <summary>
+        Saved newsletters
+       </summary>
+       <div id="drafts">
+       </div>
+      </details>
+     </aside>
+     <div class="editor-pane">
+      <p id="emptyEditor">
+       Select a saved newsletter or create a new draft to begin.
+      </p>
+      <section hidden="" id="detail" tabindex="-1">
+       <h2 id="detailTitle">
+       </h2>
+       <section class="preview-tools">
+        <button id="previewOpen" type="button">
+         Preview newsletter
+        </button>
+        <p>
+         Preview includes current title and introduction and saved articles and files.
+        </p>
+       </section>
+       <form id="edit">
+        <label>
+         Title
+         <input name="title" required=""/>
+        </label>
+        <label>
+         Email subject
+         <input name="subject"/>
+        </label>
+        <label>
+         Introduction
+         <textarea name="intro" rows="6"></textarea>
+        </label>
+        <label>
+         Issue date
+         <input name="date" required="" type="date"/>
+        </label>
+        <button>
+         Save draft
+        </button>
+       </form>
+       <p id="detailStatus">
+       </p>
+       <p id="detailMessage" role="status">
+       </p>
+       <section class="article-panel">
+        <h2>
+         Articles &amp; sections
+        </h2>
+        <p>
+         Build your newsletter one section at a time. Set the order using the position number (0 comes first).
+        </p>
+        <p id="sectionMessage" role="status">
+        </p>
+        <div id="sections">
+        </div>
+        <button id="addSection" type="button">
+         + Add section
+        </button>
+        <form hidden="" id="sectionForm">
+         <h3 id="sectionHeading">
+          New section
+         </h3>
+         <label>
+          Category
+          <select name="type">
+          </select>
+         </label>
+         <label>
+          Heading
+          <input name="heading" required=""/>
+         </label>
+         <label>
+          Author (optional)
+          <input name="author"/>
+         </label>
+         <label>
+          Article text
+          <textarea name="body" rows="8"></textarea>
+         </label>
+         <label>
+          Position
+          <input max="2147483647" min="0" name="order" required="" type="number"/>
+         </label>
+         <button>
+          Save section
+         </button>
+         <button class="secondary" id="cancelSection" type="button">
+          Cancel
+         </button>
         </form>
-
-        <!-- Newsletter Studio -->
-        <section id="studio" hidden>
-
-            <button id="logout">Sign out</button>
-
-            <h2>Newsletter workspace</h2>
-
-            <div class="workspace-grid">
-
-                <!-- Workspace Sidebar -->
-                <aside class="workspace-sidebar">
-
-                    <!-- Create Newsletter -->
-                    <form id="create">
-
-                        <label>
-                            Newsletter title
-                            <input name="title" required maxlength="200">
-                        </label>
-
-                        <label>
-                            Creation method
-                            <select name="method">
-                                <option value="builder">
-                                    Write in Newsletter Studio
-                                </option>
-                                <option value="upload">
-                                    Upload an existing document
-                                </option>
-                            </select>
-                        </label>
-
-                        <button>Create draft</button>
-
-                    </form>
-
-                    <!-- Saved Newsletters -->
-                    <div class="draft-panel">
-                        <h2>Saved newsletters</h2>
-                        <div id="drafts"></div>
-                    </div>
-
-                </aside>
-
-                <!-- Newsletter Editor -->
-                <div class="editor-pane">
-
-                    <p id="emptyEditor">
-                        Select a saved newsletter or create
-                        a new draft to begin.
-                    </p>
-
-                    <section id="detail" hidden tabindex="-1">
-
-                        <h2 id="detailTitle"></h2>
-
-                        <!-- Newsletter Preview -->
-                        <section class="preview-tools">
-
-                            <button type="button" id="previewOpen">
-                                Preview newsletter
-                            </button>
-
-                            <p>
-                                Preview includes current title and
-                                introduction and saved articles and files.
-                            </p>
-
-                        </section>
-
-                        <!-- Newsletter Information -->
-                        <form id="edit">
-
-                            <label>
-                                Title
-                                <input name="title" required>
-                            </label>
-
-                            <label>
-                                Email subject
-                                <input name="subject">
-                            </label>
-
-                            <label>
-                                Introduction
-                                <textarea name="intro" rows="6"></textarea>
-                            </label>
-
-                            <label>
-                                Issue date
-                                <input name="date" type="date" required>
-                            </label>
-
-                            <button>Save draft</button>
-
-                        </form>
-
-                        <p id="detailStatus"></p>
-                        <p id="detailMessage" role="status"></p>
-
-                        <!-- Articles and Sections -->
-                        <section class="article-panel">
-
-                            <h2>Articles &amp; sections</h2>
-
-                            <p>
-                                Build your newsletter one section at a time.
-                                Set the order using the position number
-                                (0 comes first).
-                            </p>
-
-                            <p id="sectionMessage" role="status"></p>
-
-                            <div id="sections"></div>
-
-                            <button id="addSection" type="button">
-                                + Add section
-                            </button>
-
-                            <!-- Article Editor -->
-                            <form id="sectionForm" hidden>
-
-                                <h3 id="sectionHeading">New section</h3>
-
-                                <label>
-                                    Category
-                                    <select name="type"></select>
-                                </label>
-
-                                <label>
-                                    Heading
-                                    <input name="heading" required>
-                                </label>
-
-                                <label>
-                                    Author (optional)
-                                    <input name="author">
-                                </label>
-
-                                <label>
-                                    Article text
-                                    <textarea name="body" rows="8"></textarea>
-                                </label>
-
-                                <label>
-                                    Position
-                                    <input name="order" type="number"
-                                           min="0" max="2147483647" required>
-                                </label>
-
-                                <button>Save section</button>
-
-                                <button type="button"
-                                        id="cancelSection"
-                                        class="secondary">
-                                    Cancel
-                                </button>
-
-                            </form>
-
-                        </section>
-
-                        <!-- Photos and Documents -->
-                        <section class="article-panel">
-
-                            <h2>Photos &amp; documents</h2>
-
-                            <p>
-                                Private draft files · Maximum 10 MB per file.
-                            </p>
-
-                            <p id="fileMessage" role="status"></p>
-
-                            <div id="fileList"></div>
-
-                            <!-- File Upload -->
-                            <form id="fileForm" hidden>
-
-                                <label>
-                                    File purpose
-                                    <select name="file_type">
-
-                                        <option value="cover_image">
-                                            Cover image
-                                        </option>
-
-                                        <option value="photo">
-                                            Article photo
-                                        </option>
-
-                                        <option value="newsletter_pdf">
-                                            Newsletter PDF
-                                        </option>
-
-                                        <option value="original_document">
-                                            Original document
-                                        </option>
-
-                                    </select>
-                                </label>
-
-                                <label>
-                                    Attach to section
-                                    <select name="section_id"></select>
-                                </label>
-
-                                <label>
-                                    File
-                                    <input name="file" type="file" required>
-                                </label>
-
-                                <label>
-                                    Caption
-                                    <input name="caption" maxlength="2000">
-                                </label>
-
-                                <label>
-                                    Image description (alt text)
-                                    <input name="alt_text" maxlength="1000">
-                                </label>
-
-                                <button>Upload file</button>
-
-                            </form>
-
-                        </section>
-
-                        <!-- Officer Review and Approval -->
-                        <section class="article-panel" id="reviewPanel">
-
-                            <h2>Officer review &amp; approval</h2>
-
-                            <p id="reviewState"></p>
-
-                            <p id="reviewMessage"
-                               role="status"
-                               aria-live="polite"></p>
-
-                            <button type="button" id="submitReview" hidden>
-                                Submit for officer review
-                            </button>
-
-                            <form id="reviewForm" hidden>
-
-                                <label>
-                                    Decision
-                                    <select name="decision">
-
-                                        <option value="">
-                                            Choose a decision
-                                        </option>
-
-                                        <option value="approved">
-                                            Approve newsletter
-                                        </option>
-
-                                        <option value="revision_requested">
-                                            Request revisions
-                                        </option>
-
-                                    </select>
-                                </label>
-
-                                <label>
-                                    Feedback
-                                    <textarea name="feedback" rows="4"></textarea>
-                                </label>
-
-                                <button>Record decision</button>
-
-                            </form>
-
-                            <h3>Review history</h3>
-
-                            <div id="reviewHistory"></div>
-
-                            <p class="review-note">
-                                Approval does not send email.
-                                Distribution is not enabled yet.
-                            </p>
-
-                        </section>
-
-                        <!-- Alumni Newsletter Archive -->
-                        <section id="archivePublishPanel"
-                                 class="article-panel" hidden>
-
-                            <h2>Alumni archive publication</h2>
-
-                            <p id="archivePublishStatus" role="status"></p>
-
-                            <button type="button" id="archivePublish" hidden>
-                                Publish to alumni archive
-                            </button>
-
-                            <button type="button" id="archiveRemove" hidden>
-                                Remove from archive
-                            </button>
-
-                            <p>
-                                Publication does not send email.
-                                Never publish test issues.
-                            </p>
-
-                        </section>
-
-                        <!-- Newsletter Distribution -->
-                        <section id="deliveryPanel"
-                                 class="article-panel delivery-panel"
-                                 hidden
-                                 aria-labelledby="deliveryHeading">
-
-                            <h2 id="deliveryHeading">
-                                Newsletter distribution
-                            </h2>
-
-                            <!-- Private Test Delivery -->
-                            <p>Private test delivery · Brevo testing list #4</p>
-
-                            <p>
-                                <strong>Test recipient:</strong>
-                                brodeyward@gmail.com
-                            </p>
-
-                            <p id="deliveryState">
-                                Open an approved newsletter to check readiness.
-                            </p>
-
-                            <p class="review-note">
-                                Test emails include prepared photos and documents.
-                                Test delivery does not publish the newsletter.
-                            </p>
-
-                            <div class="delivery-actions">
-
-                                <button type="button" id="deliveryCheck">
-                                    Refresh delivery status
-                                </button>
-
-                                <button type="button" id="deliverySend" disabled>
-                                    Send test email
-                                </button>
-
-                            </div>
-
-                            <p id="deliveryMessage"
-                               role="status"
-                               aria-live="polite"></p>
-
-                            <!-- Production Distribution -->
-                            <div class="production-summary">
-
-                                <h3>Alumni distribution</h3>
-
-                                <div class="production-metrics"
-                                     aria-label="Subscriber counts">
-
-                                    <div>
-                                        <span>Eligible</span>
-                                        <strong id="productionEligible">—</strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Blocked</span>
-                                        <strong id="productionBlocked">—</strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Removals</span>
-                                        <strong id="productionRemovals">—</strong>
-                                    </div>
-
-                                </div>
-
-                                <p id="productionMessage"
-                                   role="status"
-                                   aria-live="polite">
-                                    Open an approved newsletter to preview recipients.
-                                </p>
-
-                                <button type="button"
-                                        id="productionSync" disabled>
-                                    Synchronize subscribers
-                                </button>
-
-                                <button type="button"
-                                        id="productionSend" disabled>
-                                    Send to all subscribers
-                                </button>
-
-                                <p class="review-note" id="productionNote">
-                                    Refresh delivery status to check production availability.
-                                </p>
-
-                            </div>
-
-                        </section>
-
-                    </section>
-
-                </div>
-
-            </div>
-
-            <!-- Officer Management -->
-            <section id="officer" hidden>
-
-                <!-- Newsletter Delivery History -->
-                <section class="history-panel"
-                         aria-labelledby="historyHeading">
-
-                    <h2 id="historyHeading">
-                        Newsletter delivery history
-                    </h2>
-
-                    <p>
-                        Latest 100 delivery records.
-                        Refresh a production campaign to check Brevo
-                        and reconcile confirmed sends.
-                        No emails are sent by these controls.
-                    </p>
-
-                    <div class="history-metrics">
-
-                        <div>
-                            Production campaigns
-                            <strong id="histProduction">—</strong>
-                        </div>
-
-                        <div>
-                            Confirmed sent
-                            <strong id="histSent">—</strong>
-                        </div>
-
-                        <div>
-                            Needs review
-                            <strong id="histReview">—</strong>
-                        </div>
-
-                    </div>
-
-                    <button type="button" id="histLoad">
-                        Load / refresh history
-                    </button>
-
-                    <!-- Delivery History Filters -->
-                    <div class="history-filters">
-
-                        <label>
-                            Search title
-                            <input id="histSearch"
-                                   type="search"
-                                   placeholder="Newsletter title">
-                        </label>
-
-                        <label>
-                            Delivery type
-                            <select id="histType">
-
-                                <option value="">All types</option>
-                                <option value="production">Production</option>
-                                <option value="test">Private test</option>
-
-                            </select>
-                        </label>
-
-                        <label>
-                            Status
-                            <select id="histStatus">
-
-                                <option value="">All statuses</option>
-                                <option value="submitted">Submitted</option>
-                                <option value="sent">Sent</option>
-                                <option value="sending">Sending</option>
-                                <option value="pending">Pending</option>
-                                <option value="review">Needs review</option>
-
-                            </select>
-                        </label>
-
-                    </div>
-
-                    <p id="histMessage"
-                       role="status"
-                       aria-live="polite">
-                        Load history to begin.
-                    </p>
-
-                    <div id="histRows"></div>
-
-                </section>
-
-                <!-- Subscriber Management -->
-                <section class="subscriber-panel"
-                         aria-labelledby="subscriberHeading">
-
-                    <h2 id="subscriberHeading">
-                        Subscriber management
-                    </h2>
-
-                    <p>
-                        Beta Epsilon Alumni Newsletter · Brevo list #3
-                    </p>
-
-                    <div class="subscriber-grid">
-
-                        <div>
-                            Eligible alumni
-                            <strong id="subEligible">—</strong>
-                        </div>
-
-                        <div>
-                            Eligible contacts already on list
-                            <strong id="subListed">—</strong>
-                        </div>
-
-                        <div>
-                            New contacts
-                            <strong id="subNew">—</strong>
-                        </div>
-
-                        <div>
-                            Blocked contacts
-                            <strong id="subBlocked">—</strong>
-                        </div>
-
-                        <div>
-                            Existing allowed contacts
-                            <strong id="subExisting">—</strong>
-                        </div>
-
-                    </div>
-
-                    <button type="button" id="subCheck">
-                        Check subscribers
-                    </button>
-
-                    <button type="button" id="subSync" disabled>
-                        Synchronize subscribers
-                    </button>
-
-                    <p id="subMessage"
-                       role="status"
-                       aria-live="polite">
-                        Check subscribers before synchronizing.
-                        No emails will be sent.
-                    </p>
-
-                </section>
-
-                <!-- Newsletter Editor Permissions -->
-                <h2>Officer: editor access</h2>
-
-                <form id="authorize">
-
-                    <label>
-                        Existing account email
-                        <input name="email" type="email" required>
-                    </label>
-
-                    <label>
-                        Editor name
-                        <input name="name" required>
-                    </label>
-
-                    <label>
-                        Optional expiration date
-                        <input name="expires" type="date">
-                    </label>
-
-                    <button>Authorize editor</button>
-
-                </form>
-
-                <div id="editors"></div>
-
-            </section>
-
-        </section>
-
-        <!-- Newsletter Preview Window -->
-        <dialog id="previewDialog"
-                aria-labelledby="previewHeading">
-
-            <div class="preview-toolbar">
-
-                <h2 id="previewHeading">Newsletter preview</h2>
-
-                <button type="button"
-                        id="previewDesktop"
-                        aria-pressed="true">
-                    Desktop
-                </button>
-
-                <button type="button"
-                        id="previewMobile"
-                        aria-pressed="false">
-                    Mobile
-                </button>
-
-                <button type="button"
-                        id="previewClose"
-                        class="secondary">
-                    Close
-                </button>
-
-            </div>
-
-            <p id="previewMessage" role="status"></p>
-
-            <div id="previewPaper" class="preview-paper"></div>
-
-        </dialog>
-
-    </main>
-
-    <!-- Page Footer -->
-    <footer>
-        Beta Epsilon Chapter · Sigma Lambda Beta
-    </footer>
-
-</body>
-
+       </section>
+       <section class="article-panel">
+        <h2>
+         Photos &amp; documents
+        </h2>
+        <p>
+         Private draft files · Maximum 10 MB per file.
+        </p>
+        <p id="fileMessage" role="status">
+        </p>
+        <div id="fileList">
+        </div>
+        <form hidden="" id="fileForm">
+         <label>
+          File purpose
+          <select name="file_type">
+           <option value="cover_image">
+            Cover image
+           </option>
+           <option value="photo">
+            Article photo
+           </option>
+           <option value="newsletter_pdf">
+            Newsletter PDF
+           </option>
+           <option value="original_document">
+            Original document
+           </option>
+          </select>
+         </label>
+         <label>
+          Attach to section
+          <select name="section_id">
+          </select>
+         </label>
+         <label>
+          File
+          <input name="file" required="" type="file"/>
+         </label>
+         <label>
+          Caption
+          <input maxlength="2000" name="caption"/>
+         </label>
+         <label>
+          Image description (alt text)
+          <input maxlength="1000" name="alt_text"/>
+         </label>
+         <button>
+          Upload file
+         </button>
+        </form>
+       </section>
+       <section class="article-panel" id="reviewPanel">
+        <h2>
+         Officer review &amp; approval
+        </h2>
+        <p id="reviewState">
+        </p>
+        <p aria-live="polite" id="reviewMessage" role="status">
+        </p>
+        <button hidden="" id="submitReview" type="button">
+         Submit for officer review
+        </button>
+        <form hidden="" id="reviewForm">
+         <label>
+          Decision
+          <select name="decision">
+           <option value="">
+            Choose a decision
+           </option>
+           <option value="approved">
+            Approve newsletter
+           </option>
+           <option value="revision_requested">
+            Request revisions
+           </option>
+          </select>
+         </label>
+         <label>
+          Feedback
+          <textarea name="feedback" rows="4"></textarea>
+         </label>
+         <button>
+          Record decision
+         </button>
+        </form>
+        <h3>
+         Review history
+        </h3>
+        <div id="reviewHistory">
+        </div>
+        <p class="review-note">
+         Approval does not send email. Distribution is not enabled yet.
+        </p>
+       </section>
+       <section class="article-panel" hidden="" id="archivePublishPanel">
+        <h2>
+         Alumni archive publication
+        </h2>
+        <p id="archivePublishStatus" role="status">
+        </p>
+        <button hidden="" id="archivePublish" type="button">
+         Publish to alumni archive
+        </button>
+        <button hidden="" id="archiveRemove" type="button">
+         Remove from archive
+        </button>
+        <p>
+         Publication does not send email. Never publish test issues.
+        </p>
+       </section>
+       <section aria-labelledby="deliveryHeading" class="article-panel delivery-panel" hidden="" id="deliveryPanel">
+        <h2 id="deliveryHeading">
+         Newsletter distribution
+        </h2>
+        <p>
+         Private test delivery · Brevo testing list #4
+        </p>
+        <p>
+         <strong>
+          Test recipient:
+         </strong>
+         brodeyward@gmail.com
+        </p>
+        <p id="deliveryState">
+         Open an approved newsletter to check readiness.
+        </p>
+        <p class="review-note">
+         Test emails include prepared photos and documents. Test delivery does not publish the newsletter.
+        </p>
+        <div class="delivery-actions">
+         <button id="deliveryCheck" type="button">
+          Refresh delivery status
+         </button>
+         <button disabled="" id="deliverySend" type="button">
+          Send test email
+         </button>
+        </div>
+        <p aria-live="polite" id="deliveryMessage" role="status">
+        </p>
+        <div class="production-summary">
+         <h3>
+          Alumni distribution
+         </h3>
+         <div aria-label="Subscriber counts" class="production-metrics">
+          <div>
+           <span>
+            Eligible
+           </span>
+           <strong id="productionEligible">
+            —
+           </strong>
+          </div>
+          <div>
+           <span>
+            Blocked
+           </span>
+           <strong id="productionBlocked">
+            —
+           </strong>
+          </div>
+          <div>
+           <span>
+            Removals
+           </span>
+           <strong id="productionRemovals">
+            —
+           </strong>
+          </div>
+         </div>
+         <p aria-live="polite" id="productionMessage" role="status">
+          Open an approved newsletter to preview recipients.
+         </p>
+         <button disabled="" id="productionSync" type="button">
+          Synchronize subscribers
+         </button>
+         <button disabled="" id="productionSend" type="button">
+          Send to all subscribers
+         </button>
+         <p class="review-note" id="productionNote">
+          Refresh delivery status to check production availability.
+         </p>
+        </div>
+       </section>
+      </section>
+     </div>
+    </div>
+    <section hidden="" id="officer">
+     <section aria-labelledby="historyHeading" class="history-panel">
+      <h2 id="historyHeading">
+       Newsletter delivery history
+      </h2>
+      <p>
+       Latest 100 delivery records. Refresh a production campaign to check Brevo and reconcile confirmed sends. No emails are sent by these controls.
+      </p>
+      <div class="history-metrics">
+       <div>
+        Production campaigns
+        <strong id="histProduction">
+         —
+        </strong>
+       </div>
+       <div>
+        Confirmed sent
+        <strong id="histSent">
+         —
+        </strong>
+       </div>
+       <div>
+        Needs review
+        <strong id="histReview">
+         —
+        </strong>
+       </div>
+      </div>
+      <button id="histLoad" type="button">
+       Load / refresh history
+      </button>
+      <div class="history-filters">
+       <label>
+        Search title
+        <input id="histSearch" placeholder="Newsletter title" type="search"/>
+       </label>
+       <label>
+        Delivery type
+        <select id="histType">
+         <option value="">
+          All types
+         </option>
+         <option value="production">
+          Production
+         </option>
+         <option value="test">
+          Private test
+         </option>
+        </select>
+       </label>
+       <label>
+        Status
+        <select id="histStatus">
+         <option value="">
+          All statuses
+         </option>
+         <option value="submitted">
+          Submitted
+         </option>
+         <option value="sent">
+          Sent
+         </option>
+         <option value="sending">
+          Sending
+         </option>
+         <option value="pending">
+          Pending
+         </option>
+         <option value="review">
+          Needs review
+         </option>
+        </select>
+       </label>
+      </div>
+      <p aria-live="polite" id="histMessage" role="status">
+       Load history to begin.
+      </p>
+      <div id="histRows">
+      </div>
+     </section>
+     <section aria-labelledby="subscriberHeading" class="subscriber-panel">
+      <h2 id="subscriberHeading">
+       Subscriber management
+      </h2>
+      <p>
+       Beta Epsilon Alumni Newsletter · Brevo list #3
+      </p>
+      <div class="subscriber-grid">
+       <div>
+        Eligible alumni
+        <strong id="subEligible">
+         —
+        </strong>
+       </div>
+       <div>
+        Eligible contacts already on list
+        <strong id="subListed">
+         —
+        </strong>
+       </div>
+       <div>
+        New contacts
+        <strong id="subNew">
+         —
+        </strong>
+       </div>
+       <div>
+        Blocked contacts
+        <strong id="subBlocked">
+         —
+        </strong>
+       </div>
+       <div>
+        Existing allowed contacts
+        <strong id="subExisting">
+         —
+        </strong>
+       </div>
+      </div>
+      <button id="subCheck" type="button">
+       Check subscribers
+      </button>
+      <button disabled="" id="subSync" type="button">
+       Synchronize subscribers
+      </button>
+      <p aria-live="polite" id="subMessage" role="status">
+       Check subscribers before synchronizing. No emails will be sent.
+      </p>
+     </section>
+     <h2>
+      Officer: editor access
+     </h2>
+     <form id="authorize">
+      <label>
+       Existing account email
+       <input name="email" required="" type="email"/>
+      </label>
+      <label>
+       Editor name
+       <input name="name" required=""/>
+      </label>
+      <label>
+       Optional expiration date
+       <input name="expires" type="date"/>
+      </label>
+      <button>
+       Authorize editor
+      </button>
+     </form>
+     <div id="editors">
+     </div>
+    </section>
+   </section>
+   <dialog aria-labelledby="previewHeading" id="previewDialog">
+    <div class="preview-toolbar">
+     <h2 id="previewHeading">
+      Newsletter preview
+     </h2>
+     <button aria-pressed="true" id="previewDesktop" type="button">
+      Desktop
+     </button>
+     <button aria-pressed="false" id="previewMobile" type="button">
+      Mobile
+     </button>
+     <button class="secondary" id="previewClose" type="button">
+      Close
+     </button>
+    </div>
+    <p id="previewMessage" role="status">
+    </p>
+    <div class="preview-paper" id="previewPaper">
+    </div>
+   </dialog>
+  </main>
+  <footer>
+   Beta Epsilon Chapter · Sigma Lambda Beta
+  </footer>
+ </body>
 </html>
