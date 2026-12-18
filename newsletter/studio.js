@@ -129,7 +129,12 @@ $('subCheck').onclick=()=>subscriberAction(false);
 $('subSync').onclick=()=>subscriberAction(true);
 // Officer-only test delivery. Server independently verifies all permissions.
 let deliveryReadyId=null, deliveryDraft=null, productionReady=null;
+function renderProductionCounts(r=null){
+ for(const [id,key] of [["productionEligible","recipient_count"],["productionBlocked","blocked_contacts"],["productionRemovals","pending_removals"]]) $(id).textContent=Number.isSafeInteger(r?.[key])&&r[key]>=0?String(r[key]):"—";
+ $("productionNote").textContent=r===null?"Refresh delivery status to check production availability.":r.production_enabled?"Subscribers are synchronized automatically before sending.":"Production sending remains disabled during testing.";
+}
 function resetDelivery(d){
+ renderProductionCounts();
  deliveryReadyId=null;deliveryDraft=d;productionReady=null;$('productionSync').disabled=true;$('productionSend').disabled=true;$('productionMessage').textContent='Open an approved newsletter to preview recipients.';
  $('deliveryPanel').hidden=!(officer&&d);
  $('deliveryCheck').disabled=!(d&&d.status==='approved'&&!d.sent_at);
@@ -203,14 +208,14 @@ async function prepareApproved(id){
 async function productionPreview(id,sync=false){
  if(!officer||selected!==id)return;
  productionReady=null;$('productionSync').disabled=true;$('productionSend').disabled=true;
- const message=$('productionMessage');message.textContent='Checking alumni recipients…';
+ renderProductionCounts();const message=$('productionMessage');message.textContent='Checking alumni recipients…';
  try{
  const {data:{session},error}=await db.auth.getSession();if(error||!session)throw Error('Sign in again.');
  const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:sync?'sync_production':'check_production',newsletter_id:id,confirm:sync})});
  const r=await response.json();if(!response.ok||r.success!==true||r.newsletter_id!==id||r.mode!=='Production preview'||r.emails_sent!==0||typeof r.production_enabled!=='boolean'||!Number.isSafeInteger(r.recipient_count))throw Error(r.error||'Unexpected production preview response.');
  if(selected!==id)return;
- productionReady=r; $('productionSync').disabled=!r.ready_for_sync; $('productionSend').disabled=!(r.ready_for_sync&&r.production_enabled);
- message.textContent=r.recipient_count+' eligible recipient(s); '+r.blocked_contacts+' blocked; '+r.pending_removals+' pending list removal(s). '+(r.ready_for_sync?'Ready for synchronization.':'Not ready for synchronization.')+' No emails sent.';
+ renderProductionCounts(r); productionReady=r; $('productionSync').disabled=!r.ready_for_sync; $('productionSend').disabled=!(r.ready_for_sync&&r.production_enabled);
+ message.textContent=(sync?'Synchronization completed. ':'')+(r.ready_for_sync?'Ready for synchronization.':'Not ready for synchronization.')+' No emails sent.';
  }catch(e){if(selected===id)message.textContent=e.message||'Preview failed.';}
 }
 
