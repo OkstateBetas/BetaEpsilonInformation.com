@@ -106,4 +106,22 @@ $('submitReview').onclick=async()=>{
  busy=true;const b=$('submitReview');b.disabled=true;try{const id=selected;const ok=await rpc('newsletter_submit',{p_newsletter_id:id});if(ok!==true)throw new Error('Submission was not confirmed. Reopen the draft to check its status.');await openDraft(id);await drafts();reviewMsg('Submitted for officer review. No email sent.');}catch(e){reviewMsg(e.message);}finally{busy=false;b.disabled=false;}
 };
 action($('reviewForm'),async f=>{try{if(!officer||reviewStatus!=='submitted')throw new Error('Officer review requires a submitted newsletter.');const decision=f.get('decision'),feedback=String(f.get('feedback')||'').trim();if(!['approved','revision_requested'].includes(decision))throw new Error('Choose a decision.');if(decision==='revision_requested'&&!feedback)throw new Error('Enter feedback explaining the requested revisions.');if(!confirm(decision==='approved'?'Approve this newsletter? No email will be sent.':'Return this newsletter for revisions?'))return;const id=selected;const ok=await rpc('newsletter_review',{p_newsletter_id:id,p_decision:decision,p_feedback:feedback});if(ok!==true)throw new Error('Decision was not confirmed. Reopen the draft to check its status.');await openDraft(id);await drafts();reviewMsg(decision==='approved'?'Newsletter approved. No email sent.':'Revisions requested.');}catch(e){reviewMsg(e.message);}});
+const subscriberFields={subEligible:'eligible_subscribers',subListed:'already_on_list',subNew:'new_contacts',subBlocked:'blocked_contacts',subExisting:'existing_allowed_contacts'};
+$('subCheck').onclick=async()=>{
+ if(busy||!officer)return;
+ const button=$('subCheck');busy=true;button.disabled=true;
+ for(const id of Object.keys(subscriberFields))$(id).textContent='—';
+ $('subMessage').textContent='Checking subscribers…';
+ try{
+  const {data:{session},error}=await db.auth.getSession();
+  if(error||!session)throw new Error('Sign in again.');
+  const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/alumni-newsletter',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:'{}'});
+  const result=await response.json();
+  if(!response.ok||result.success!==true)throw new Error(result.error||'Subscriber check failed.');
+  if(result.mode!=='Subscriber dry run'||result.list_id!==3||result.contacts_changed!==0||result.emails_sent!==0||Object.values(subscriberFields).some(k=>!Number.isSafeInteger(result[k])||result[k]<0))throw new Error('Unexpected subscriber check response.');
+  for(const [id,key] of Object.entries(subscriberFields))$(id).textContent=String(result[key]);
+  $('subMessage').textContent='Check complete. No contacts changed or emails sent. Counts do not yet include list-specific unsubscribe reconciliation.';
+ }catch(e){$('subMessage').textContent=e.message||'Subscriber check failed.';}
+ finally{busy=false;button.disabled=false;}
+};
 enter().catch(e=>msg(e.message));
