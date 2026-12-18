@@ -5,7 +5,7 @@ function action(form,fn){form.addEventListener('submit',async e=>{e.preventDefau
 function item(root,title,desc,label,fn){const a=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),b=document.createElement('button');h.textContent=title;p.textContent=desc;b.type="button";b.textContent=label;b.onclick=async()=>{if(busy)return;busy=true;b.disabled=true;try{await fn();}catch(e){msg(e.message);p.textContent=desc+" — "+e.message;}finally{busy=false;b.disabled=false;}};a.append(h,p,b);root.append(a);}
 async function drafts(){const rows=await rpc('newsletter_list_drafts');$('drafts').replaceChildren();for(const d of rows||[])item($('drafts'),d.title,d.status,'Open',()=>openDraft(d.id));if(!rows?.length)$('drafts').textContent='No newsletters yet.';}
 async function openDraft(id){
- resetDelivery(null);
+ resetDelivery(null);$('archivePublishPanel').hidden=true;
  const result=await rpc('newsletter_get_draft',{p_id:id});
  const raw=result?.draft??result?.newsletter??result?.issue??result;
  const d=Array.isArray(raw)?raw[0]:raw;
@@ -16,7 +16,7 @@ async function openDraft(id){
  const f=$('edit');f.elements.title.value=d.title||'';f.elements.subject.value=d.email_subject||'';f.elements.intro.value=d.introduction||'';f.elements.date.value=d.issue_date||'';
  f.hidden=false;for(const field of f.querySelectorAll('input,textarea,button'))field.disabled=editable!==true;
  $('detailMessage').textContent=editable===true?'':'This newsletter is read-only.';
- renderSections(result);await refreshFiles();await loadReview(d);resetDelivery(d);if(officer&&d.status==='approved'&&!d.sent_at)await prepareApproved(d.id);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
+ renderSections(result);await refreshFiles();await loadReview(d);await archivePublication(d);resetDelivery(d);if(officer&&d.status==='approved'&&!d.sent_at)await prepareApproved(d.id);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
 }
 async function editors(){const rows=await rpc('newsletter_list_editors');$('editors').replaceChildren();for(const e of rows||[])item($('editors'),e.display_name,e.email+' · '+(e.effective_access?'Active':'Inactive'),'Revoke access',async()=>{if(confirm('Revoke this editor’s access?')){await rpc('newsletter_revoke_editor',{p_user_id:e.user_id});await editors();}});}
 async function enter(){const {data:{session}}=await db.auth.getSession();if(!session)return;if(await rpc('newsletter_has_access')!==true){await db.auth.signOut();throw new Error('Your account is not authorized for Newsletter Studio.');}officer=await rpc('newsletter_is_officer')===true;$('login').hidden=true;$('studio').hidden=false;$('officer').hidden=!officer;await drafts();if(officer)await editors();}
@@ -264,3 +264,17 @@ async function refreshHistory(id){
  catch(e){$('histMessage').textContent=e.message||'History unavailable.';}finally{historyBusy=false;$('histLoad').disabled=false;renderHistory();}
 }
 $('histLoad').onclick=()=>refreshHistory();for(const id of ['histSearch','histType','histStatus'])$(id).addEventListener(id==='histSearch'?'input':'change',renderHistory);
+
+let archiveDraft=null;
+async function archivePublication(d){
+ const panel=$('archivePublishPanel'),status=$('archivePublishStatus'),pub=$('archivePublish'),rem=$('archiveRemove');
+ panel.hidden=!officer;pub.hidden=rem.hidden=true;archiveDraft=null;if(!officer)return;
+ status.textContent='Checking archive status…';
+ try{const rows=await rpc('newsletter_archive_list');if(selected!==d.id)return;if(!Array.isArray(rows))throw Error('Unexpected archive response.');archiveDraft=d;
+ const published=rows.some(r=>r.id===d.id);const test=d.id==='a86298da-52b4-4a9a-9baa-ec97c4f76b79';
+ status.textContent=published?'Published in alumni archive.':test?'Production test — publication blocked.':!['sent','archived'].includes(d.status)?'Confirmed production delivery required.':'Not published. Server will verify delivery before publication.';
+ pub.hidden=published||test||!['sent','archived'].includes(d.status);rem.hidden=!published;
+ }catch(e){status.textContent=e.message;}
+}
+async function archiveChange(publish){if(busy||!officer||!archiveDraft||archiveDraft.id!==selected)return;const d=archiveDraft;if(!confirm(publish?'Publish this real newsletter to approved alumni? Confirm this is not a test issue. No email will be sent.':'Remove this issue from the alumni archive? Existing email links are unaffected.'))return;busy=true;$('archivePublish').disabled=$('archiveRemove').disabled=true;try{await rpc(publish?'newsletter_archive_publish':'newsletter_archive_remove',{p_newsletter_id:d.id});await archivePublication(d);}catch(e){$('archivePublishStatus').textContent=e.message;}finally{busy=false;$('archivePublish').disabled=$('archiveRemove').disabled=false;}}
+$('archivePublish').onclick=()=>archiveChange(true);$('archiveRemove').onclick=()=>archiveChange(false);
