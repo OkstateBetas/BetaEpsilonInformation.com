@@ -130,7 +130,7 @@ $('subSync').onclick=()=>subscriberAction(true);
 // Officer-only test delivery. Server independently verifies all permissions.
 let deliveryReadyId=null, deliveryDraft=null;
 function resetDelivery(d){
- deliveryReadyId=null;deliveryDraft=d;
+ deliveryReadyId=null;deliveryDraft=d;$('productionMessage').textContent='Open an approved newsletter to preview recipients.';
  $('deliveryPanel').hidden=!(officer&&d);
  $('deliveryCheck').disabled=!(d&&d.status==='approved'&&!d.sent_at);
  $('deliverySend').disabled=true;
@@ -195,6 +195,19 @@ async function prepareApproved(id){
    }
   }
   await deliveryAction(false,true);
+  await productionPreview(id);
  }catch(e){$('deliveryMessage').dataset.kind='error';$('deliveryMessage').textContent=e.message;}
  finally{busy=wasBusy;$('deliveryCheck').disabled=false;}
+}
+
+async function productionPreview(id){
+ if(!officer||selected!==id)return;
+ const message=$('productionMessage');message.textContent='Checking alumni recipients…';
+ try{
+ const {data:{session},error}=await db.auth.getSession();if(error||!session)throw Error('Sign in again.');
+ const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:'check_production',newsletter_id:id})});
+ const r=await response.json();if(!response.ok||r.success!==true||r.newsletter_id!==id||r.mode!=='Production preview'||r.emails_sent!==0||r.production_enabled!==false||!Number.isSafeInteger(r.recipient_count))throw Error(r.error||'Unexpected production preview response.');
+ if(selected!==id)return;
+ message.textContent=r.recipient_count+' eligible recipient(s); '+r.blocked_contacts+' blocked; '+r.pending_removals+' pending list removal(s). '+(r.ready_for_sync?'Ready for synchronization.':'Not ready for synchronization.')+' No emails sent.';
+ }catch(e){if(selected===id)message.textContent=e.message||'Preview failed.';}
 }
