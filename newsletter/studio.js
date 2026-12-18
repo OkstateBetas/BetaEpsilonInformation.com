@@ -164,7 +164,7 @@ $('deliverySend').onclick=()=>deliveryAction(true);
 
 enter().catch(e=>msg(e.message));
 
-// Read-only officer media readiness; no release requests are implemented.
+// Officer-only private media staging.
 let mediaDraft=null;
 function resetMedia(d){
  mediaDraft=d; $('mediaPanel').hidden=!(officer&&d);
@@ -174,19 +174,48 @@ function resetMedia(d){
  $('mediaPhotos').replaceChildren();$('mediaMessage').removeAttribute('data-kind');
  $('mediaMessage').textContent=d&&d.status!=='approved'?'Approve this newsletter before checking media.':'';
 }
-$('mediaCheck').onclick=async()=>{
- if(busy||!officer||!selected||mediaDraft?.id!==selected||mediaDraft.status!=='approved')return;
- const id=selected;busy=true;resetMedia(mediaDraft);$('mediaCheck').disabled=true;
- $('mediaMessage').textContent='Checking media readiness…';
+function mediaMessage(text,kind){$('mediaMessage').textContent=text;$('mediaMessage').dataset.kind=kind;}
+async function mediaRequest(action,id,fileId){
+ const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
+ const body={action,newsletter_id:id};if(fileId){body.file_id=fileId;body.confirm=true;}
+ const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-media',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const r=await response.json();if(!response.ok||r.success!==true)throw new Error(r.error||'Media request failed.');return r;
+}
+function mediaClear(){ $('mediaPhotos').replaceChildren();$('mediaEligible').textContent='—';$('mediaReleased').textContent='—'; }
+async function mediaRefresh(id){
+ const r=await mediaRequest('check',id);
+ if(r.mode!=='Media readiness check'||r.newsletter_id!==id||r.newsletter_status!=='approved'||r.files_released!==0||r.emails_sent!==0||!Array.isArray(r.photos)||r.eligible_photos!==r.photos.length||!r.photos.every(p=>p&&typeof p.id==='string'&&['photo','cover_image'].includes(p.file_type)&&['not_authorized','pending','released','revoked','failed'].includes(p.release_status)))throw new Error('Unexpected media readiness response.');
+ if(selected!==id)return;
+ mediaClear();$('mediaEligible').textContent=String(r.photos.length);$('mediaReleased').textContent=String(r.photos.filter(p=>p.release_status==='released').length);
+ for(const p of r.photos){
+  const card=document.createElement('article'),title=document.createElement('h3'),meta=document.createElement('p'),status=document.createElement('span'),button=document.createElement('button');
+  title.textContent=p.caption||p.file_name||'Newsletter photo';meta.textContent=(p.file_type==='cover_image'?'Cover image':'Article photo')+' · '+p.file_name;
+  status.className='media-pill'+(p.release_status==='released'?' released':'');status.textContent=p.release_status==='released'?'Authorized · private':p.release_status.replaceAll('_',' ');
+  button.type='button';const operation=p.release_status==='not_authorized'?'authorize':p.release_status==='released'?'revoke':null;
+  button.disabled=!operation;button.textContent=operation==='authorize'?'Authorize photo':operation==='revoke'?'Revoke authorization':p.release_status==='revoked'?'Authorization revoked':'Officer review required';
+  if(operation==='revoke')button.className='secondary';
+  if(operation)button.onclick=()=>mediaAction(operation,id,p);
+  card.append(title,meta,status,button);$('mediaPhotos').append(card);
+ }
+}
+function mediaAvailable(id){return !busy&&officer&&selected===id&&mediaDraft?.id===id&&mediaDraft.status==='approved';}
+async function mediaAction(operation,id,p){
+ if(!mediaAvailable(id))return;
+ const prompt=operation==='authorize'?`Authorize ${p.file_name} for future newsletter distribution? This creates a private copy only. Confirm you have permission to use this photo.`:`Revoke authorization for ${p.file_name}? The private authorized copy will be removed; the original will remain. Reauthorization is not currently supported.`;
+ if(!confirm(prompt))return;
+ busy=true;$('mediaCheck').disabled=true;mediaClear();mediaMessage(operation==='authorize'?'Authorizing photo…':'Revoking authorization…','');
  try{
-  const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
-  const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-media',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:'check',newsletter_id:id})});
-  const r=await response.json();if(!response.ok||r.success!==true)throw new Error(r.error||'Media check failed.');
-  if(r.mode!=='Media readiness check'||r.newsletter_id!==id||r.newsletter_status!=='approved'||r.files_released!==0||r.emails_sent!==0||!Array.isArray(r.photos)||r.eligible_photos!==r.photos.length||!r.photos.every(p=>p&&typeof p.id==='string'&&['photo','cover_image'].includes(p.file_type)&&['not_authorized','pending','released','revoked','failed'].includes(p.release_status)))throw new Error('Unexpected media readiness response.');
-  if(selected!==id)return;
-  $('mediaEligible').textContent=String(r.photos.length);$('mediaReleased').textContent=String(r.photos.filter(p=>p.release_status==='released').length);
-  for(const p of r.photos){const card=document.createElement('article'),title=document.createElement('h3'),meta=document.createElement('p'),status=document.createElement('span'),button=document.createElement('button');title.textContent=p.caption||p.file_name||'Newsletter photo';meta.textContent=(p.file_type==='cover_image'?'Cover image':'Article photo')+' · '+p.file_name;status.className='media-pill'+(p.release_status==='released'?' released':'');status.textContent=p.release_status.replaceAll('_',' ');button.type='button';button.disabled=true;button.textContent=p.release_status==='released'?'Revoke photo (not enabled)':'Authorize photo (not enabled)';card.append(title,meta,status,button);$('mediaPhotos').append(card);}
-  $('mediaMessage').dataset.kind='success';$('mediaMessage').textContent=r.photos.length?'✓ Media check complete. No photos released or emails sent.':'✓ No eligible photos found. No changes made.';
- }catch(e){$('mediaMessage').dataset.kind='error';$('mediaMessage').textContent=e.message||'Media check failed.';}
- finally{busy=false;$('mediaCheck').disabled=!(officer&&mediaDraft?.id===selected&&mediaDraft?.status==='approved');}
+  const r=await mediaRequest(operation,id,p.id);
+  if(r.file_id!==p.id||r.release_status!==(operation==='authorize'?'released':'revoked')||r.emails_sent!==0||r.files_released!==(operation==='authorize'?1:0))throw new Error('Unexpected operation response.');
+  try{await mediaRefresh(id);mediaMessage(operation==='authorize'?'Photo authorized and staged privately. No email sent.':'Authorization revoked. Original photo preserved. No email sent.','success');}
+  catch(e){mediaClear();mediaMessage('Operation confirmed, but status refresh failed. Check media readiness again.','error');}
+ }catch(e){mediaClear();mediaMessage((e.message||'Operation not confirmed.')+' Check media readiness before taking further action. Do not retry an uncertain operation.','error');}
+ finally{busy=false;$('mediaCheck').disabled=!mediaAvailable(id);}
+}
+$('mediaCheck').onclick=async()=>{
+ const id=selected;if(!mediaAvailable(id))return;
+ busy=true;mediaClear();$('mediaCheck').disabled=true;mediaMessage('Checking media readiness…','');
+ try{await mediaRefresh(id);mediaMessage('Media check complete. No photos changed or emails sent.','success');}
+ catch(e){mediaClear();mediaMessage(e.message||'Media check failed.','error');}
+ finally{busy=false;$('mediaCheck').disabled=!mediaAvailable(id);}
 };
