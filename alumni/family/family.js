@@ -161,10 +161,10 @@
  function renderDetails(){
   const box=$('details');box.replaceChildren();
   const n=byId(selected);
-  if(!n){box.append(make('h2','Explore the tree'),make('p','Select a brother to see his Big Brother and Little Brothers.'));return;}
+  if(!n){box.append(make('h2','Explore the tree'),make('p','Select a brother to see his Big and Littles.'));return;}
   box.append(make('h2',n.name),make('p',[n.line||'Crossing line not recorded',manage?(n.published?'Published to alumni':'Officer-only draft'):null].filter(Boolean).join(' · ')));
-  relationList(box,'Big Brother',tree.edges.filter(e=>e.little===n.id),'big');
-  relationList(box,'Little Brothers',tree.edges.filter(e=>e.big===n.id),'little');
+  relationList(box,'Big',tree.edges.filter(e=>e.little===n.id),'big');
+  relationList(box,'Littles',tree.edges.filter(e=>e.big===n.id),'little');
   if(manage){const b=make('button','Edit brother','family-primary');b.type='button';b.onclick=()=>edit(n.id);box.append(b);}
  }
  function search(){
@@ -195,7 +195,7 @@
   const published=$('edit-published').checked;
   if(published&&!confirm('Confirm permission to show this name to approved alumni. Only Reviewed Big connections with published endpoints will be visible.'))return;
   const reviewed=!!bigChoice&&$('edit-reviewed').checked;
-  if(reviewed&&!confirm('Confirm that this Big Brother relationship is accurate.'))return;
+  if(reviewed&&!confirm('Confirm that this Big relationship is accurate.'))return;
   saving=true;$('save').disabled=true;$('edit-notice').textContent='Saving…';
   try{
    const id=read(await db.rpc('alumni_family_save_founder',{p_founder:$('edit-founder').checked,p_id:editId,p_name:$('edit-name').value.trim(),p_line:$('edit-line').value.trim(),p_published:published,p_x:x===''?null:Number(x),p_y:y===''?null:Number(y),p_bigs:reviewed?[bigChoice]:[],p_drafts:bigChoice&&!reviewed?[bigChoice]:[]}));
