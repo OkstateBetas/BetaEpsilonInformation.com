@@ -128,9 +128,9 @@ async function subscriberAction(sync){
 $('subCheck').onclick=()=>subscriberAction(false);
 $('subSync').onclick=()=>subscriberAction(true);
 // Officer-only test delivery. Server independently verifies all permissions.
-let deliveryReadyId=null, deliveryDraft=null;
+let deliveryReadyId=null, deliveryDraft=null, productionReady=null;
 function resetDelivery(d){
- deliveryReadyId=null;deliveryDraft=d;$('productionMessage').textContent='Open an approved newsletter to preview recipients.';
+ deliveryReadyId=null;deliveryDraft=d;productionReady=null;$('productionSync').disabled=true;$('productionSend').disabled=true;$('productionMessage').textContent='Open an approved newsletter to preview recipients.';
  $('deliveryPanel').hidden=!(officer&&d);
  $('deliveryCheck').disabled=!(d&&d.status==='approved'&&!d.sent_at);
  $('deliverySend').disabled=true;
@@ -200,14 +200,19 @@ async function prepareApproved(id){
  finally{busy=wasBusy;$('deliveryCheck').disabled=false;}
 }
 
-async function productionPreview(id){
+async function productionPreview(id,sync=false){
  if(!officer||selected!==id)return;
+ productionReady=null;$('productionSync').disabled=true;$('productionSend').disabled=true;
  const message=$('productionMessage');message.textContent='Checking alumni recipients…';
  try{
  const {data:{session},error}=await db.auth.getSession();if(error||!session)throw Error('Sign in again.');
- const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:'check_production',newsletter_id:id})});
- const r=await response.json();if(!response.ok||r.success!==true||r.newsletter_id!==id||r.mode!=='Production preview'||r.emails_sent!==0||r.production_enabled!==false||!Number.isSafeInteger(r.recipient_count))throw Error(r.error||'Unexpected production preview response.');
+ const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:sync?'sync_production':'check_production',newsletter_id:id,confirm:sync})});
+ const r=await response.json();if(!response.ok||r.success!==true||r.newsletter_id!==id||r.mode!=='Production preview'||r.emails_sent!==0||typeof r.production_enabled!=='boolean'||!Number.isSafeInteger(r.recipient_count))throw Error(r.error||'Unexpected production preview response.');
  if(selected!==id)return;
+ productionReady=r; $('productionSync').disabled=!r.ready_for_sync; $('productionSend').disabled=!(r.ready_for_sync&&r.production_enabled);
  message.textContent=r.recipient_count+' eligible recipient(s); '+r.blocked_contacts+' blocked; '+r.pending_removals+' pending list removal(s). '+(r.ready_for_sync?'Ready for synchronization.':'Not ready for synchronization.')+' No emails sent.';
  }catch(e){if(selected===id)message.textContent=e.message||'Preview failed.';}
 }
+
+$('productionSync').onclick=async()=>{if(busy||!productionReady)return;busy=true;try{await productionPreview(selected,true);}finally{busy=false;}};
+$('productionSend').onclick=async()=>{if(busy||!productionReady?.production_enabled||productionReady.newsletter_id!==selected)return;const id=selected,count=productionReady.recipient_count;if(!confirm('Send this newsletter to '+count+' subscribed alumni?'))return;busy=true;productionReady=null;$('productionSend').disabled=true;$('productionSync').disabled=true;try{const {data:{session}}=await db.auth.getSession();if(!session)throw Error('Sign in again.');const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:'send_production',newsletter_id:id,expected_count:count,confirm:true})});const r=await response.json();if(!response.ok||r.success!==true||r.status!=='submitted')throw Error(r.error||'Submission not confirmed');$('productionMessage').textContent='Submitted to Brevo. Campaign #'+r.campaign_id+'. Delivery is not yet confirmed.';}catch(e){$('productionMessage').textContent=e.message+' Review history before retrying.';}finally{busy=false;}};
