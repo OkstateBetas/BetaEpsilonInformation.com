@@ -134,7 +134,7 @@ function resetDelivery(d){
  $('deliveryPanel').hidden=!(officer&&d);
  $('deliveryCheck').disabled=!(d&&d.status==='approved'&&!d.sent_at&&d.creation_method==='builder');
  $('deliverySend').disabled=true;
- $('deliveryState').textContent=d?'Status: '+String(d.status).replaceAll('_',' '):'Select a newsletter.';
+ const state=$('deliveryState'); state.replaceChildren(); if(d){const label=document.createElement('span');label.textContent='Status';const pill=document.createElement('span');pill.className='status-pill'+(d.status==='approved'?' approved':'');const status=String(d.status).replaceAll('_',' ');pill.textContent=status.charAt(0).toUpperCase()+status.slice(1);state.append(label,pill);}else{state.textContent='Select a newsletter.';} $('deliveryMessage').removeAttribute('data-kind');
  $('deliveryMessage').textContent=d&&$('deliveryCheck').disabled?'An approved, unsent builder newsletter is required.':'';
 }
 async function deliveryAction(send){
@@ -143,7 +143,7 @@ async function deliveryAction(send){
  if(send&&deliveryReadyId!==id)return;
  if(send&&!confirm('Send ONE text-only test email to brodeyward@gmail.com? This does not distribute the newsletter to alumni.'))return;
  busy=true;deliveryReadyId=null;$('deliveryCheck').disabled=true;$('deliverySend').disabled=true;
- $('deliveryMessage').textContent=send?'Submitting test email…':'Checking delivery readiness…';
+ $('deliveryMessage').removeAttribute('data-kind'); $('deliveryMessage').textContent=send?'Submitting test email…':'Checking delivery readiness…';
  try{
   const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in again.');
   const response=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-delivery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey,'Content-Type':'application/json'},body:JSON.stringify({action:send?'send_test':'check',newsletter_id:id,confirm:send})});
@@ -153,10 +153,10 @@ async function deliveryAction(send){
    $('deliveryMessage').textContent='Test submitted to Brevo. Campaign #'+result.campaign_id+'. Check your inbox and spam folder. Inbox delivery is not yet confirmed.';
   }else{
    if(result.mode!=='Read-only delivery check'||result.newsletter_id!==id||result.status!=='approved'||result.test_list_id!==4||result.test_recipient!=='brodeyward@gmail.com'||result.emails_sent!==0||typeof result.ready_to_send!=='boolean')throw new Error('Unexpected readiness response.');
-   if(result.ready_to_send===true&&!result.previous_delivery){deliveryReadyId=id;$('deliveryMessage').textContent='Ready for one text-only test. No email sent.';}
+   if(result.ready_to_send===true&&!result.previous_delivery){deliveryReadyId=id;$('deliveryMessage').dataset.kind='success';$('deliveryMessage').textContent='✓ Ready for one text-only test. No email sent.';}
    else{$('deliveryMessage').textContent='Existing test delivery: '+String(result.previous_delivery?.status||'review required')+'. Sending is blocked; review history before retrying.';}
   }
- }catch(e){$('deliveryMessage').textContent=(e.message||'Delivery request failed.')+(send?' Do not retry until delivery history has been checked.':'');}
+ }catch(e){$('deliveryMessage').dataset.kind='error';$('deliveryMessage').textContent=(e.message||'Delivery request failed.')+(send?' Do not retry until delivery history has been checked.':'');}
  finally{busy=false;$('deliveryCheck').disabled=false;$('deliverySend').disabled=deliveryReadyId!==selected;}
 }
 $('deliveryCheck').onclick=()=>deliveryAction(false);
