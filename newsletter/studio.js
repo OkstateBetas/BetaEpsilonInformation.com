@@ -1,5 +1,5 @@
 'use strict';
-const $=id=>document.getElementById(id);const db=window.supabase.createClient(chapter.supabaseUrl,chapter.publishableKey,{auth:{storage:sessionStorage,storageKey:'beta-epsilon-newsletter-session',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});let selected=null,officer=false,sectionRows=[],sectionId=null,canEdit=false,busy=false;
+const $=id=>document.getElementById(id);const db=window.supabase.createClient(chapter.supabaseUrl,chapter.publishableKey,{auth:{storage:sessionStorage,storageKey:'beta-epsilon-newsletter-session',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});let previewFiles=[],previewFilesError=false,selected=null,officer=false,sectionRows=[],sectionId=null,canEdit=false,busy=false;
 const msg=s=>{$('message').textContent=s};async function rpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw new Error(error.message);return data;}
 function action(form,fn){form.addEventListener('submit',async e=>{e.preventDefault();const b=form.querySelector('button');if(busy)return;const values=new FormData(form);busy=true;b.disabled=true;try{await fn(values);}catch(e){msg(e.message);}finally{busy=false;b.disabled=false;}});}
 function item(root,title,desc,label,fn){const a=document.createElement('article'),h=document.createElement('strong'),p=document.createElement('p'),b=document.createElement('button');h.textContent=title;p.textContent=desc;b.type="button";b.textContent=label;b.onclick=async()=>{if(busy)return;busy=true;b.disabled=true;try{await fn();}catch(e){msg(e.message);p.textContent=desc+" — "+e.message;}finally{busy=false;b.disabled=false;}};a.append(h,p,b);root.append(a);}
@@ -51,14 +51,35 @@ async function fileRequest(action,values=new FormData()){
 function fileType(){const type=ff.elements.file_type.value;ff.elements.section_id.disabled=type!=='photo';if(type!=='photo')ff.elements.section_id.value='';ff.elements.file.accept=type==='photo'||type==='cover_image'?'image/jpeg,image/png,image/webp':type==='newsletter_pdf'?'.pdf':'.pdf,.docx,.pptx';}
 ff.elements.file_type.onchange=fileType;
 async function refreshFiles(){
- const root=$('fileList');root.replaceChildren();ff.hidden=true;fm('Loading files…');
+ previewFiles=[];previewFilesError=false;const root=$('fileList');root.replaceChildren();ff.hidden=true;fm('Loading files…');
  try{const result=await fileRequest('list');if(!Array.isArray(result.files))throw new Error('Unexpected file list.');
- const select=ff.elements.section_id;select.replaceChildren(new Option('Whole newsletter',''));for(const s of sectionRows)select.add(new Option(s.heading||'Untitled section',s.id));fileType();ff.hidden=!canEdit;fm('');
+ previewFiles=result.files.slice();const select=ff.elements.section_id;select.replaceChildren(new Option('Whole newsletter',''));for(const s of sectionRows)select.add(new Option(s.heading||'Untitled section',s.id));fileType();ff.hidden=!canEdit;fm('');
  if(!result.files.length)root.textContent='No files uploaded yet.';
  for(const f of result.files){const card=document.createElement('article'),title=document.createElement('strong'),meta=document.createElement('p');title.textContent=f.file_name;meta.textContent=f.file_type.replaceAll('_',' ')+' · '+Math.ceil(f.file_size/1024)+' KB'+(f.caption?' · '+f.caption:'');card.append(title,meta);
  const download=document.createElement('button');download.type='button';download.textContent='Download';download.onclick=async()=>{if(busy)return;busy=true;download.disabled=true;try{const data=new FormData();data.set('file_id',f.id);const blob=await fileRequest('download',data);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=f.file_name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){fm(e.message);}finally{busy=false;download.disabled=false;}};card.append(download);
  if(canEdit){const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='Remove';remove.onclick=async()=>{if(busy||!confirm('Remove this file?'))return;busy=true;remove.disabled=true;try{const data=new FormData();data.set('file_id',f.id);const r=await fileRequest('remove',data);await refreshFiles();fm(r.cleanup_pending?'File removed from newsletter; storage cleanup requires an officer.':'File removed.');}catch(e){fm(e.message);}finally{busy=false;remove.disabled=false;}};card.append(document.createTextNode(' '),remove);}root.append(card);}
- }catch(e){fm(e.message);}
+ }catch(e){previewFilesError=true;fm(e.message);}
 }
 action(ff,async data=>{try{if(!canEdit||!selected)throw new Error('Editing is not allowed.');const file=data.get('file');if(!file||!file.size||file.size>10485760)throw new Error('Choose a file up to 10 MB.');if(['photo','cover_image'].includes(data.get('file_type'))&&!String(data.get('alt_text')||'').trim())throw new Error('Please enter an image description.');await fileRequest('upload',data);ff.reset();await refreshFiles();fm('File uploaded.');}catch(e){fm(e.message);}});
 $('logout').onclick=async()=>{if(busy)return;await db.auth.signOut();location.reload();};enter().catch(e=>msg(e.message));
+
+// Private, local preview. No email is sent and no files are published.
+const pd=$('previewDialog'), paper=$('previewPaper');let previewUrls=[],previewRun=0;
+function clearPreview(){previewRun++;for(const u of previewUrls)URL.revokeObjectURL(u);previewUrls=[];paper.replaceChildren();}
+function node(parent,tag,value,cls){const el=document.createElement(tag);if(value!=null)el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;}
+function previewWidth(mobile){paper.classList.toggle('mobile-preview',mobile);$('previewDesktop').setAttribute('aria-pressed',String(!mobile));$('previewMobile').setAttribute('aria-pressed',String(mobile));}
+$('previewDesktop').onclick=()=>previewWidth(false);$('previewMobile').onclick=()=>previewWidth(true);$('previewClose').onclick=()=>pd.close();pd.addEventListener('close',clearPreview);
+$('previewOpen').onclick=async()=>{
+ if(busy||!selected)return;clearPreview();const run=previewRun;const issue=selected;const f=$('edit').elements;const files=previewFiles.slice();const sections=sectionRows.slice();const warnings=[];if(previewFilesError)warnings.push('File list unavailable. Reopen the draft and try again.');
+ const mast=node(paper,'div',null,'preview-mast');node(mast,'div','Σ Λ Β','preview-greek');node(mast,'div','BETA EPSILON','preview-brand');node(mast,'div','Alumni Newsletter');node(mast,'div',f.date.value||'Undated issue','preview-date');
+ const content=node(paper,'div',null,'preview-content');node(content,'h1',f.title.value||'Untitled newsletter');node(content,'p','Email subject: '+(f.subject.value||'Not set'),'preview-subject');
+ const jobs=[];function photo(parent,file){const fig=node(parent,'figure',null,'preview-figure');const img=node(fig,'img');img.alt=file.alt_text||'';img.hidden=true;const status=node(fig,'p','Loading image…','preview-note');if(file.caption)node(fig,'figcaption',file.caption);jobs.push({file,img,status});}
+ for(const file of files.filter(x=>x.file_type==='cover_image'))photo(content,file);
+ node(content,'p',f.intro.value,'preview-copy');
+ for(const s of sections){const block=node(content,'section',null,'preview-section');node(block,'div',categories[s.section_type]||s.section_type,'preview-kicker');node(block,'h2',s.heading||'Untitled section');if(s.author_name)node(block,'p','By '+s.author_name,'preview-note');node(block,'p',s.body||'','preview-copy');for(const file of files.filter(x=>x.file_type==='photo'&&String(x.section_id)===String(s.id)))photo(block,file);}
+ const loose=files.filter(x=>x.file_type==='photo'&&!sections.some(s=>String(s.id)===String(x.section_id)));if(loose.length){const block=node(content,'section',null,'preview-section');node(block,'h2','Photos');for(const file of loose)photo(block,file);}
+ const docs=files.filter(x=>['newsletter_pdf','original_document'].includes(x.file_type));if(docs.length){const block=node(content,'section',null,'preview-section');node(block,'h2','Documents');for(const file of docs)node(block,'p',file.file_name+' — private draft attachment');}
+ const foot=node(paper,'div',null,'preview-footer');node(foot,'p','Sigma Lambda Beta · Beta Epsilon Chapter');const link=node(foot,'a','Visit our website');link.href='https://okstatebetas.com/';node(foot,'p','Unsubscribe link added during email delivery setup.','preview-note');
+ $('previewMessage').textContent=warnings.join(' ')||'Private preview only. Nothing will be sent.';previewWidth(false);pd.showModal();
+ for(const job of jobs){if(run!==previewRun||selected!==issue)return;try{const data=new FormData();data.set('file_id',job.file.id);const blob=await fileRequest('download',data);if(run!==previewRun||selected!==issue)return;const url=URL.createObjectURL(blob);previewUrls.push(url);job.img.onerror=()=>{job.img.hidden=true;job.status.hidden=false;job.status.textContent='Image could not be displayed.';};job.img.src=url;job.img.hidden=false;job.status.hidden=true;}catch(e){if(run===previewRun)job.status.textContent='Image unavailable: '+e.message;}}
+};
