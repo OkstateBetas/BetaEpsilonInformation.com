@@ -15,7 +15,7 @@ async function openDraft(id){
  const f=$('edit');f.elements.title.value=d.title||'';f.elements.subject.value=d.email_subject||'';f.elements.intro.value=d.introduction||'';f.elements.date.value=d.issue_date||'';
  f.hidden=false;for(const field of f.querySelectorAll('input,textarea,button'))field.disabled=editable!==true;
  $('detailMessage').textContent=editable===true?'':'This newsletter is read-only.';
- renderSections(result);detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
+ renderSections(result);await refreshFiles();detail.focus({preventScroll:true});if(matchMedia('(max-width:760px)').matches)detail.scrollIntoView({block:'start',behavior:'auto'});
 }
 async function editors(){const rows=await rpc('newsletter_list_editors');$('editors').replaceChildren();for(const e of rows||[])item($('editors'),e.display_name,e.email+' · '+(e.effective_access?'Active':'Inactive'),'Revoke access',async()=>{if(confirm('Revoke this editor’s access?')){await rpc('newsletter_revoke_editor',{p_user_id:e.user_id});await editors();}});}
 async function enter(){const {data:{session}}=await db.auth.getSession();if(!session)return;if(await rpc('newsletter_has_access')!==true){await db.auth.signOut();throw new Error('Your account is not authorized for Newsletter Studio.');}officer=await rpc('newsletter_is_officer')===true;$('login').hidden=true;$('studio').hidden=false;$('officer').hidden=!officer;await drafts();if(officer)await editors();}
@@ -37,7 +37,28 @@ function renderSections(result){
  for(const s of sectionRows){const card=document.createElement('article'),heading=document.createElement('h3'),meta=document.createElement('p'),body=document.createElement('p');heading.textContent=s.heading||'Untitled section';meta.textContent=`${categories[s.section_type]||s.section_type} · Position ${s.display_order}${s.author_name?' · '+s.author_name:''}`;body.textContent=s.body||'';card.append(heading,meta,body);if(canEdit){const edit=document.createElement('button'),del=document.createElement('button');edit.type=del.type='button';edit.textContent='Edit section';del.textContent='Delete';del.className='danger';edit.onclick=()=>{if(!busy)showSection(s);};del.onclick=async()=>{if(busy||!confirm('Delete this section?'))return;busy=true;del.disabled=true;try{await rpc('newsletter_delete_section',{p_newsletter_id:selected,p_section_id:s.id});await refreshSections();sectionMsg('Section deleted.');}catch(e){sectionMsg(e.message);}finally{busy=false;del.disabled=false;}};card.append(edit,document.createTextNode(' '),del);}root.append(card);}
 }
 function showSection(s){if(!canEdit||busy)return;sectionId=s?.id??null;sf.reset();$('sectionHeading').textContent=s?'Edit section':'New section';sf.elements.type.value=s?.section_type||'article';sf.elements.heading.value=s?.heading||'';sf.elements.author.value=s?.author_name||'';sf.elements.body.value=s?.body||'';sf.elements.order.value=s?.display_order??(sectionRows.length?Math.max(...sectionRows.map(x=>x.display_order))+1:0);sf.hidden=false;sf.elements.heading.focus();}
-async function refreshSections(){const result=await rpc('newsletter_get_draft',{p_id:selected});canEdit=await rpc('newsletter_can_edit',{p_newsletter_id:selected})===true;renderSections(result);}
+async function refreshSections(){const result=await rpc('newsletter_get_draft',{p_id:selected});canEdit=await rpc('newsletter_can_edit',{p_newsletter_id:selected})===true;renderSections(result);await refreshFiles();}
 $('addSection').onclick=()=>showSection(null);$('cancelSection').onclick=()=>{if(!busy){sf.hidden=true;sectionId=null;}};
 action(sf,async f=>{if(!selected||!canEdit)throw new Error('Editing is not allowed.');try{await rpc('newsletter_save_section',{p_newsletter_id:selected,p_section_id:sectionId,p_section_type:f.get('type'),p_heading:f.get('heading'),p_body:f.get('body'),p_author_name:f.get('author'),p_display_order:Number(f.get('order'))});await refreshSections();sectionMsg('Section saved.');}catch(e){sectionMsg(e.message);}});
+const ff=$('fileForm'), fm=s=>{$('fileMessage').textContent=s;};
+async function fileRequest(action,values=new FormData()){
+ const {data:{session},error}=await db.auth.getSession();if(error||!session)throw new Error('Sign in required.');
+ values.set('action',action);values.set('newsletter_id',selected);
+ const r=await fetch(chapter.supabaseUrl.replace(/\/$/,'')+'/functions/v1/newsletter-files',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:chapter.publishableKey},body:values});
+ if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||'File request failed ('+r.status+').');}
+ return action==='download'?r.blob():r.json();
+}
+function fileType(){const type=ff.elements.file_type.value;ff.elements.section_id.disabled=type!=='photo';if(type!=='photo')ff.elements.section_id.value='';ff.elements.file.accept=type==='photo'||type==='cover_image'?'image/jpeg,image/png,image/webp':type==='newsletter_pdf'?'.pdf':'.pdf,.docx,.pptx';}
+ff.elements.file_type.onchange=fileType;
+async function refreshFiles(){
+ const root=$('fileList');root.replaceChildren();ff.hidden=true;fm('Loading files…');
+ try{const result=await fileRequest('list');if(!Array.isArray(result.files))throw new Error('Unexpected file list.');
+ const select=ff.elements.section_id;select.replaceChildren(new Option('Whole newsletter',''));for(const s of sectionRows)select.add(new Option(s.heading||'Untitled section',s.id));fileType();ff.hidden=!canEdit;fm('');
+ if(!result.files.length)root.textContent='No files uploaded yet.';
+ for(const f of result.files){const card=document.createElement('article'),title=document.createElement('strong'),meta=document.createElement('p');title.textContent=f.file_name;meta.textContent=f.file_type.replaceAll('_',' ')+' · '+Math.ceil(f.file_size/1024)+' KB'+(f.caption?' · '+f.caption:'');card.append(title,meta);
+ const download=document.createElement('button');download.type='button';download.textContent='Download';download.onclick=async()=>{if(busy)return;busy=true;download.disabled=true;try{const data=new FormData();data.set('file_id',f.id);const blob=await fileRequest('download',data);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=f.file_name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){fm(e.message);}finally{busy=false;download.disabled=false;}};card.append(download);
+ if(canEdit){const remove=document.createElement('button');remove.type='button';remove.className='danger';remove.textContent='Remove';remove.onclick=async()=>{if(busy||!confirm('Remove this file?'))return;busy=true;remove.disabled=true;try{const data=new FormData();data.set('file_id',f.id);const r=await fileRequest('remove',data);await refreshFiles();fm(r.cleanup_pending?'File removed from newsletter; storage cleanup requires an officer.':'File removed.');}catch(e){fm(e.message);}finally{busy=false;remove.disabled=false;}};card.append(document.createTextNode(' '),remove);}root.append(card);}
+ }catch(e){fm(e.message);}
+}
+action(ff,async data=>{try{if(!canEdit||!selected)throw new Error('Editing is not allowed.');const file=data.get('file');if(!file||!file.size||file.size>10485760)throw new Error('Choose a file up to 10 MB.');if(['photo','cover_image'].includes(data.get('file_type'))&&!String(data.get('alt_text')||'').trim())throw new Error('Please enter an image description.');await fileRequest('upload',data);ff.reset();await refreshFiles();fm('File uploaded.');}catch(e){fm(e.message);}});
 $('logout').onclick=async()=>{if(busy)return;await db.auth.signOut();location.reload();};enter().catch(e=>msg(e.message));
