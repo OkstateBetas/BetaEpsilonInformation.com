@@ -43,7 +43,6 @@
   .hero-inner .emblem-art { max-width: 185px; }
   .photo-hero .hero-grid { min-height: 420px; padding-block: 160px 30px; align-items: flex-end; }
   .photo-hero .hero-grid > div { max-width: 100%; }
-  .photo-about { background-image: linear-gradient(0deg,#170e23f5,#21132fd6 43%,#21132f16 100%),url('images/active-house.jpg'); }
   .photo-alumni { background-image: linear-gradient(0deg,#170e23f5,#21132fd6 43%,#21132f16 100%),url('images/alumni-group.jpg'); }
   .photo-principles { background-image: linear-gradient(0deg,#170e23f5,#21132fd6 43%,#21132f16 100%),url('images/principles-group.jpg'); }
   .photo-hero { background-position: 60% center; }
