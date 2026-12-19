@@ -42,8 +42,8 @@ async function refreshPhoto(){
  }
 }
 const donationLinks = Object.freeze({
- 'Cash App':'https://cash.app/$OklahomaStateBetas',
- 'Venmo':'https://venmo.com/u/Okstatebetas'
+ 'Cash App':'https://cash.app/$Okstatebetas',
+ 'Venmo':'https://account.venmo.com/u/Okstatebetas'
 });
 function paymentsEnabled(){return chapter.donationsEnabled===true;}
 function resetDonationPayment(){
